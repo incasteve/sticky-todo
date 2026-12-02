@@ -858,6 +858,39 @@
     .prio-badge[data-prio="2"] { color: var(--p2); background: var(--p2-bg); }
     .prio-badge[data-prio="3"] { color: var(--p3); background: var(--p3-bg); }
 
+    /* Effort: nessun ingombro nelle righe a riposo. */
+    .slot-effort {
+      width: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .node-row:not(:hover) .slot-effort:not(:has(:focus-visible)) {
+      position: absolute;
+      width: 0;
+      overflow: hidden;
+    }
+    .effort-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 3px;
+      line-height: 1;
+      color: var(--muted);
+    }
+    .effort-btn[data-effort="1"] { color: var(--p1); }
+    .effort-btn[data-effort="2"] { color: var(--p2); }
+    .effort-btn[data-effort="3"] { color: var(--p3); }
+    .effort-btn:focus-visible { outline: 1px solid var(--accent); }
+    @media (hover: none) {
+      .node-row:not(:hover) .slot-effort:not(:has(:focus-visible)) {
+        position: static;
+        width: 24px;
+        overflow: visible;
+      }
+    }
+
     .children-container { padding-left: 20px; }
     .children-container.collapsed { display: none; }
 
@@ -1191,6 +1224,7 @@
     <div class="toolbar-left">
       <button id="btn-add-root" title="Nuova categoria / task">+ Voce</button>
       <button id="btn-sort-priority" title="Ordina per priorità globale">Priorità: Manuale</button>
+      <button id="btn-sort-effort" title="Ordina per effort crescente" aria-pressed="false">Effort</button>
       <button id="btn-archive-now" title="Archivia subito tutte le voci completate">📥 Archivia</button>
     </div>
     <div class="toolbar-right">
@@ -1318,6 +1352,12 @@
     const MAX_SNAPSHOTS = 5;
     const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
     const PRIO_LABELS = { 0: "·", 1: "P3", 2: "P2", 3: "P1" };
+    const EFFORT_LABELS = { 0: "Non valorizzato", 1: "Basso", 2: "Medio", 3: "Alto" };
+
+    function normalizeEffort(value) {
+      const level = Number(value);
+      return [1, 2, 3].includes(level) ? level : 0;
+    }
 
     // --- Definizione Temi & Variabili Colore ---
     const THEME_FIELDS = [
@@ -1401,6 +1441,7 @@
     let state = {
       view: "tasks",
       sortByPriority: false,
+      sortByEffort: false,
       archiveFilter: "",
       searchQuery: "",
       filterStatus: "all", // 'all' | 'active_all' | 'todo' | 'suspended' | 'notes'
@@ -1781,6 +1822,7 @@
             : [0, 1, 2, 3].includes(Number(n.priority))
             ? Number(n.priority)
             : 0,
+          effort: normalizeEffort(n.effort),
           collapsed: Boolean(n.collapsed),
           children: normalizeNodes(n.children, false),
         };
@@ -1794,6 +1836,7 @@
         text: typeof item.text === "string" ? item.text : "",
         note: typeof item.note === "string" ? item.note : "",
         priority: [0, 1, 2, 3].includes(Number(item.priority)) ? Number(item.priority) : 0,
+        effort: normalizeEffort(item.effort),
         rootCategory: typeof item.rootCategory === "string" ? item.rootCategory : "Livello principale",
         categoryPath: typeof item.categoryPath === "string" ? item.categoryPath : "Livello principale",
         completedAt: typeof item.completedAt === "number" ? item.completedAt : Date.now(),
@@ -2071,6 +2114,7 @@
                     text: child.text,
                     note: child.note || "",
                     priority: child.priority || 0,
+                    effort: normalizeEffort(child.effort),
                     rootCategory: subAncestors[0]?.text || rootCategory,
                     categoryPath: childFullPath || fullPath,
                     completedAt: child.completedAt || now,
@@ -2095,6 +2139,7 @@
               text: node.text,
               note: node.note || "",
               priority: node.priority || 0,
+              effort: normalizeEffort(node.effort),
               rootCategory,
               categoryPath: fullPath,
               completedAt: node.completedAt || now,
@@ -2143,6 +2188,7 @@
         suspended: false,
         unsuspendAt: null,
         priority: hasRootCategory ? item.priority || 0 : 0,
+        effort: normalizeEffort(item.effort),
         collapsed: false,
         children: [],
       };
@@ -2161,6 +2207,7 @@
             suspended: false,
             unsuspendAt: null,
             priority: 0,
+            effort: 0,
             collapsed: false,
             children: [],
           };
@@ -2420,7 +2467,16 @@
     function updateToolbarState() {
       const isArchive = state.view === "archive";
       document.getElementById("btn-add-root").style.display = isArchive ? "none" : "";
-      document.getElementById("btn-sort-priority").style.display = isArchive ? "none" : "";
+      const priorityBtn = document.getElementById("btn-sort-priority");
+      priorityBtn.style.display = isArchive ? "none" : "";
+      priorityBtn.textContent = state.sortByPriority ? "Priorità: Attiva" : "Priorità: Manuale";
+      priorityBtn.classList.toggle("active", state.sortByPriority);
+      priorityBtn.setAttribute("aria-pressed", String(state.sortByPriority));
+      const effortBtn = document.getElementById("btn-sort-effort");
+      effortBtn.style.display = isArchive ? "none" : "";
+      effortBtn.classList.toggle("active", state.sortByEffort);
+      effortBtn.setAttribute("aria-pressed", String(state.sortByEffort));
+      effortBtn.title = state.sortByEffort ? "Torna alla vista manuale" : "Ordina per effort crescente";
       document.getElementById("filter-bar").style.display = isArchive ? "none" : "flex";
       document.getElementById("hint-bar").style.display = isArchive ? "none" : "flex";
 
@@ -2692,8 +2748,8 @@
 
       if (state.view === "archive") {
         renderArchiveView(container);
-      } else if (state.sortByPriority) {
-        renderPrioritySections(container);
+      } else if (state.sortByPriority || state.sortByEffort) {
+        renderPrioritySections(container, state.sortByEffort);
       } else {
         const filtering = isFilterActive();
         if (filtering) {
@@ -2861,10 +2917,48 @@
       return zone;
     }
 
-    function renderPrioritySections(container) {
+    function createEffortSlot(node) {
+      const slot = document.createElement("div");
+      slot.className = "slot-effort";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "effort-btn";
+
+      function updateButton() {
+        const level = normalizeEffort(node.effort);
+        const next = (level + 1) % 4;
+        btn.dataset.effort = String(level);
+        btn.title = `Effort: ${EFFORT_LABELS[level]} — Clicca per impostare: ${EFFORT_LABELS[next]}`;
+        btn.setAttribute("aria-label", btn.title);
+        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${[1, 2, 3].map((n) => {
+          const h = 3 + n * 3;
+          return `<rect x="${1 + (n - 1) * 5}" y="${15 - h}" width="3.5" height="${h}" rx="0.8" fill="currentColor" opacity="${n <= level ? 1 : 0.30}"/>`;
+        }).join("")}</svg>`;
+      }
+
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const keyboard = e.detail === 0;
+        node.effort = (normalizeEffort(node.effort) + 1) % 4;
+        saveState();
+        if (state.sortByEffort) {
+          render();
+          if (keyboard) {
+            document.querySelector(`[data-id="${CSS.escape(node.id)}"] .effort-btn`)?.focus();
+          }
+        } else {
+          updateButton();
+        }
+      };
+      updateButton();
+      slot.appendChild(btn);
+      return slot;
+    }
+
+    function renderPrioritySections(container, byEffort = false) {
       const filtering = isFilterActive();
       const flat = flattenTasks()
-        .filter(({ depth }) => depth > 0)
+        .filter(({ depth }) => byEffort || depth > 0)
         .filter(({ node }) => !filtering || nodeMatchesFilter(node));
 
       if (!flat.length) {
@@ -2875,7 +2969,13 @@
         return;
       }
 
-      const sections = [
+      const sections = byEffort ? [
+        { key: "p1", label: "Effort — Basso", match: (n) => !n.done && normalizeEffort(n.effort) === 1 },
+        { key: "p2", label: "Effort — Medio", match: (n) => !n.done && normalizeEffort(n.effort) === 2 },
+        { key: "p3", label: "Effort — Alto", match: (n) => !n.done && normalizeEffort(n.effort) === 3 },
+        { key: "p0", label: "Effort non valorizzato", match: (n) => !n.done && normalizeEffort(n.effort) === 0 },
+        { key: "done", label: "Completate (in attesa di archivio)", match: (n) => n.done },
+      ] : [
         { key: "p3", label: "Priorità P1 — Alta", match: (n) => !n.done && (n.priority || 0) === 3 },
         { key: "p2", label: "Priorità P2 — Media", match: (n) => !n.done && (n.priority || 0) === 2 },
         { key: "p1", label: "Priorità P3 — Bassa", match: (n) => !n.done && (n.priority || 0) === 1 },
@@ -2972,15 +3072,15 @@
           noteSlot.appendChild(noteBtn);
           actionsEl.appendChild(noteSlot);
 
+          actionsEl.appendChild(createEffortSlot(node));
+
           const catTag = document.createElement("span");
           catTag.className = "category-tag clickable";
           catTag.textContent = categoryPath || "Livello principale";
           catTag.title = "Clicca per tornare alla vista gerarchica";
           catTag.onclick = () => {
             state.sortByPriority = false;
-            const btn = document.getElementById("btn-sort-priority");
-            btn.textContent = "Priorità: Manuale";
-            btn.classList.remove("active");
+            state.sortByEffort = false;
             render();
             focusNode(node.id);
           };
@@ -3168,6 +3268,7 @@
         };
         prioSlot.appendChild(prio);
       }
+      actionsEl.appendChild(createEffortSlot(node));
       actionsEl.appendChild(prioSlot);
 
       row.append(toggle, cb, contentEl, actionsEl);
@@ -3232,6 +3333,7 @@
           suspended: false,
           unsuspendAt: null,
           priority: 0,
+          effort: 0,
           collapsed: false,
           children: [],
         };
@@ -3416,6 +3518,7 @@
         suspended: false,
         unsuspendAt: null,
         priority: 0,
+        effort: 0,
         collapsed: false,
         children: [],
       };
@@ -3425,10 +3528,15 @@
       focusNode(newNode.id);
     };
 
-    document.getElementById("btn-sort-priority").onclick = (e) => {
+    document.getElementById("btn-sort-priority").onclick = () => {
       state.sortByPriority = !state.sortByPriority;
-      e.target.textContent = state.sortByPriority ? "Priorità: Attiva" : "Priorità: Manuale";
-      e.target.classList.toggle("active", state.sortByPriority);
+      state.sortByEffort = false;
+      render();
+    };
+
+    document.getElementById("btn-sort-effort").onclick = () => {
+      state.sortByEffort = !state.sortByEffort;
+      state.sortByPriority = false;
       render();
     };
 
