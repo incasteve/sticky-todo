@@ -1,5 +1,5 @@
 TO DO — MATERIAL DESIGN 3
-Aggiornamento Material 3: barra compatta e collegamenti gerarchici a metà riga
+Aggiornamento Material 3: correzione del pulsante Effort
 
 INSTALLAZIONE
 1. Prima di aggiornare, esporta un backup completo dall'app precedente.
@@ -37,6 +37,9 @@ FUNZIONI MANTENUTE
 - Chiusura/espansione temporanea delle sottovoci anche durante i filtri.
 - Priorità, effort, note, sospensione, archiviazione, import/export,
   backup, istantanee e temi personalizzati.
+- Corretto il pulsante Effort: al clic avanza da non valorizzato a basso,
+  medio, alto, poi torna a non valorizzato. Il valore viene salvato subito
+  e, con l’ordinamento Effort attivo, la voce cambia sezione.
 - Service worker con cache aggiornata per la nuova versione.
 
 RIFERIMENTI DI DESIGN
@@ -48,4 +51,5 @@ VERIFICHE
 Test di logica e coerenza dei file effettuati. La resa grafica e
 l'installazione/offline non sono state testate in un browser reale
 per assenza dell'eseguibile browser nell'ambiente disponibile.
-Per questo aggiornamento sostituisci index.html, sticky-todo.html, app.css, app.js e sw.js.
+Per questa correzione, dalla precedente versione compatta, sostituisci
+app.css, app.js e sw.js.

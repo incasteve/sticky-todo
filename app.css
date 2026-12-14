@@ -257,9 +257,9 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
 .prio-badge[data-prio="1"], .prio-section-title.p1 { color: var(--p1); background: var(--p1-bg) }
 .prio-badge[data-prio="2"], .prio-section-title.p2 { color: var(--p2); background: var(--p2-bg) }
 .prio-badge[data-prio="3"], .prio-section-title.p3 { color: var(--p3); background: var(--p3-bg) }
-.row-actions .effort-btn[data-effort="1"] { color: var(--p1) }
-.row-actions .effort-btn[data-effort="2"] { color: var(--p2) }
-.row-actions .effort-btn[data-effort="3"] { color: var(--p3) }
+.row-actions .effort-btn[data-effort="1"] { color: var(--p1); background: var(--p1-bg) }
+.row-actions .effort-btn[data-effort="2"] { color: var(--p2); background: var(--p2-bg) }
+.row-actions .effort-btn[data-effort="3"] { color: var(--p3); background: var(--p3-bg) }
 .category-tag { display: inline-block; max-width: 135px; overflow: hidden; text-overflow: ellipsis; color: var(--tag-fg); background: var(--tag-bg); font-weight: 500; border: 1px solid transparent; cursor: default }
 .category-tag.clickable { cursor: pointer }
 .category-tag.clickable:hover { border-color: var(--accent) }

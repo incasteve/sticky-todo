@@ -1579,6 +1579,23 @@
           bar.setAttribute("opacity", String(index < level ? 1 : 0.28));
         });
         btn.replaceChildren(svg);
+      }
+
+      btn.onclick = (event) => {
+        event.stopPropagation();
+        const keyboard = event.detail === 0;
+        node.effort = (normalizeEffort(node.effort) + 1) % 4;
+        saveState();
+        if (state.sortByEffort) {
+          // Il task può cambiare sezione: ricrea la vista e conserva il focus da tastiera.
+          render();
+          if (keyboard) {
+            document.querySelector(`[data-id="${CSS.escape(node.id)}"] .effort-btn`)?.focus();
+          }
+        } else {
+          // Aggiorna solo l'icona, senza ridisegnare la gerarchia.
+          updateButton();
+        }
       };
       updateButton();
       slot.appendChild(btn);
