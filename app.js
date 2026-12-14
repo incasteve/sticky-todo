@@ -1,0 +1,2280 @@
+
+    const STORAGE_KEY = "sticky_todo_html5_v1";
+    const SNAPSHOTS_KEY = "sticky_todo_snapshots_v1";
+    const THEME_STORAGE_KEY = "sticky_todo_theme_v1";
+    const MAX_SNAPSHOTS = 5;
+    const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+    const PRIO_LABELS = { 0: "·", 1: "P3", 2: "P2", 3: "P1" };
+    const EFFORT_LABELS = { 0: "Non valorizzato", 1: "Basso", 2: "Medio", 3: "Alto" };
+
+    function normalizeEffort(value) {
+      const level = Number(value);
+      return [1, 2, 3].includes(level) ? level : 0;
+    }
+
+    // --- Definizione Temi & Variabili Colore ---
+    const THEME_FIELDS = [
+      { key: "--bg", label: "Sfondo principale" },
+      { key: "--surface", label: "Barre e pannelli" },
+      { key: "--fg", label: "Testo voci" },
+      { key: "--root-fg", label: "Testo categorie" },
+      { key: "--muted", label: "Testo secondario" },
+      { key: "--border", label: "Bordi" },
+      { key: "--hover", label: "Sfondo passaggio mouse" },
+      { key: "--accent", label: "Colore accento" },
+      { key: "--accent-soft", label: "Accento tenue" },
+      { key: "--note-bg", label: "Sfondo note" },
+      { key: "--note-fg", label: "Testo note" },
+      { key: "--tag-bg", label: "Sfondo tag" },
+      { key: "--tag-fg", label: "Testo tag" },
+      { key: "--p3", label: "Priorità P1 (testo)" },
+      { key: "--p3-bg", label: "Priorità P1 (sfondo)" },
+      { key: "--p2", label: "Priorità P2 (testo)" },
+      { key: "--p2-bg", label: "Priorità P2 (sfondo)" },
+      { key: "--p1", label: "Priorità P3 (testo)" },
+      { key: "--p1-bg", label: "Priorità P3 (sfondo)" },
+      { key: "--scroll-track", label: "Scrollbar sfondo" },
+      { key: "--scroll-thumb", label: "Scrollbar cursore" },
+      { key: "--scroll-thumb-hover", label: "Scrollbar cursore hover" },
+    ];
+
+    const PRESET_THEMES = {
+      light: {
+        "--bg": "#f2f3f8",
+        "--surface": "#ffffff",
+        "--fg": "#242338",
+        "--root-fg": "#19172e",
+        "--muted": "#64647b",
+        "--border": "#dedee8",
+        "--hover": "#eae8f5",
+        "--accent": "#6540c8",
+        "--accent-soft": "#eae3fb",
+        "--note-bg": "#eeedf7",
+        "--note-fg": "#514c68",
+        "--tag-bg": "#e9e7f2",
+        "--tag-fg": "#59566e",
+        "--p3": "#a82c43",
+        "--p3-bg": "#fce5ea",
+        "--p2": "#94601a",
+        "--p2-bg": "#fff0d6",
+        "--p1": "#24724b",
+        "--p1-bg": "#dcf3e5",
+        "--scroll-track": "#f2f3f8",
+        "--scroll-thumb": "#c3c0d0",
+        "--scroll-thumb-hover": "#9894aa",
+      },
+      dark: {
+        "--bg": "#191923",
+        "--surface": "#292937",
+        "--fg": "#f0eef9",
+        "--root-fg": "#ffffff",
+        "--muted": "#b0adbf",
+        "--border": "#454354",
+        "--hover": "#333144",
+        "--accent": "#c3aaff",
+        "--accent-soft": "#40345e",
+        "--note-bg": "#282638",
+        "--note-fg": "#c9c4da",
+        "--tag-bg": "#363447",
+        "--tag-fg": "#d0cbe1",
+        "--p3": "#ffafbb",
+        "--p3-bg": "#4a2636",
+        "--p2": "#f6ce85",
+        "--p2-bg": "#453722",
+        "--p1": "#9ae6b8",
+        "--p1-bg": "#223e36",
+        "--scroll-track": "#191923",
+        "--scroll-thumb": "#5c596f",
+        "--scroll-thumb-hover": "#8c879f",
+      },
+    };
+
+    const DEFAULT_TASKS = [];
+
+    let state = {
+      view: "tasks",
+      sortByPriority: false,
+      sortByEffort: false,
+      archiveFilter: "",
+      searchQuery: "",
+      filterStatus: "all", // all | active_all | suspended
+      filteredCollapsed: new Set(),
+      openNoteIds: new Set(),
+      openSuspendIds: new Set(),
+      mobileSettingsOpen: false,
+      backupDrawerOpen: false,
+      themeDrawerOpen: false,
+      theme: {
+        mode: "light", // 'light' | 'dark' | 'custom'
+        customColors: { ...PRESET_THEMES.light },
+        savedPresets: [],
+      },
+      tasks: [],
+      archive: [],
+      snapshots: [],
+    };
+
+    let draggedId = null;
+    let toastTimer = null;
+
+    // File System Access API state
+    let autoBackupFileHandle = null;
+    let autoBackupTimer = null;
+    let lastAutoBackupTime = null;
+
+    // --- Feedback Visivo Non Invasivo (Toast) ---
+    function showToast(message, isError = false) {
+      const el = document.getElementById("toast-banner");
+      el.textContent = message;
+      el.classList.toggle("error", isError);
+      el.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("visible");
+      }, 3400);
+    }
+
+    // --- Gestione Date De-sospensione ---
+    function parseDateInputToTimestamp(dateStr) {
+      if (!dateStr || typeof dateStr !== "string") return null;
+      const parts = dateStr.split("-");
+      if (parts.length !== 3) return null;
+      const year = Number(parts[0]);
+      const month = Number(parts[1]) - 1;
+      const day = Number(parts[2]);
+      if (!year || month < 0 || month > 11 || day < 1 || day > 31) return null;
+      const dt = new Date(year, month, day, 0, 0, 0, 0);
+      return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+    }
+
+    function formatDateInputValue(ts) {
+      if (!ts) return "";
+      const dt = new Date(ts);
+      if (Number.isNaN(dt.getTime())) return "";
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatShortDay(ts) {
+      if (!ts) return "";
+      return new Date(ts).toLocaleDateString("it-IT", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "2-digit",
+      });
+    }
+
+    function processSuspendedNodes(nodes = state.tasks, now = Date.now()) {
+      let changed = false;
+      for (const node of nodes) {
+        if (node.suspended && typeof node.unsuspendAt === "number" && now >= node.unsuspendAt) {
+          node.suspended = false;
+          node.unsuspendAt = null;
+          state.openSuspendIds.delete(node.id);
+          changed = true;
+        }
+        if (node.children?.length) {
+          if (processSuspendedNodes(node.children, now)) {
+            changed = true;
+          }
+        }
+      }
+      return changed;
+    }
+
+    function toggleSuspendNode(id) {
+      const ctx = findNodeContext(id);
+      if (!ctx) return;
+      const node = ctx.node;
+
+      if (node.suspended) {
+        node.suspended = false;
+        node.unsuspendAt = null;
+        state.openSuspendIds.delete(node.id);
+        saveState();
+        render();
+        showToast("Voce riattivata");
+      } else {
+        node.suspended = true;
+        state.openSuspendIds.clear();
+        state.openSuspendIds.add(node.id);
+        saveState();
+        render();
+      }
+    }
+
+    function sanitizeEmptyOpenNotes() {
+      let changed = false;
+      for (const noteId of [...state.openNoteIds]) {
+        const ctx = findNodeContext(noteId);
+        if (!ctx) {
+          state.openNoteIds.delete(noteId);
+          continue;
+        }
+        if (ctx.node.note && ctx.node.note.trim() === "") {
+          ctx.node.note = "";
+          changed = true;
+        }
+      }
+      if (changed) saveState();
+      return changed;
+    }
+
+    // Close only the open controls in place: do not rebuild the clicked row before its click.
+    document.addEventListener("click", (e) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest(".suspend-bar, .suspend-btn, .suspended-pill")) {
+        state.openSuspendIds.clear();
+        document.querySelectorAll(".suspend-bar").forEach(el => el.remove());
+        document.querySelectorAll(".suspend-btn.is-open").forEach(el => el.classList.remove("is-open"));
+      }
+      if (!target.closest(".node-note-box, .note-btn")) {
+        sanitizeEmptyOpenNotes();
+        state.openNoteIds.clear();
+        document.querySelectorAll(".node-note-box").forEach(el => el.remove());
+        document.querySelectorAll(".note-btn.is-open").forEach(el => {
+          el.classList.remove("is-open");
+          const node = findNodeContext(el.closest(".node-row")?.dataset.id)?.node;
+          if (node) el.title = getNoteButtonTitle(node, false);
+        });
+      }
+    }, true);
+
+    // --- Gestione Tema & Live Preview ---
+    function applyThemeColors(colors) {
+      const root = document.documentElement;
+      const merged = { ...PRESET_THEMES.light, ...colors };
+      for (const [varName, hex] of Object.entries(merged)) {
+        root.style.setProperty(varName, hex);
+      }
+    }
+
+    function applyCurrentTheme() {
+      let activeColors = PRESET_THEMES.light;
+      if (state.theme.mode === "dark") {
+        activeColors = PRESET_THEMES.dark;
+        applyThemeColors(PRESET_THEMES.dark);
+      } else if (state.theme.mode === "custom") {
+        activeColors = state.theme.customColors;
+        applyThemeColors(state.theme.customColors);
+      } else {
+        applyThemeColors(PRESET_THEMES.light);
+      }
+      const topBarColor = activeColors["--surface"] || activeColors["--bg"] || "#fafbfc";
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute("content", topBarColor);
+      }
+      document.documentElement.style.colorScheme = state.theme.mode === "dark" ? "dark" : "light";
+    }
+
+    function normalizeThemeObject(rawTheme) {
+      if (!rawTheme || typeof rawTheme !== "object") {
+        return {
+          mode: "light",
+          customColors: { ...PRESET_THEMES.light },
+          savedPresets: [],
+        };
+      }
+      const mode = ["light", "dark", "custom"].includes(rawTheme.mode)
+        ? rawTheme.mode
+        : "light";
+      const customColors = {
+        ...PRESET_THEMES.light,
+        ...(rawTheme.customColors && typeof rawTheme.customColors === "object"
+          ? rawTheme.customColors
+          : {}),
+      };
+      const savedPresets = Array.isArray(rawTheme.savedPresets)
+        ? rawTheme.savedPresets
+            .filter((p) => p && typeof p.name === "string" && p.colors && typeof p.colors === "object")
+            .map((p) => ({
+              id: typeof p.id === "string" && p.id ? p.id : crypto.randomUUID(),
+              name: p.name.slice(0, 28),
+              colors: { ...PRESET_THEMES.light, ...p.colors },
+            }))
+        : [];
+      return { mode, customColors, savedPresets };
+    }
+
+    function saveThemeState() {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(state.theme));
+      } catch (e) {
+        console.error("Errore salvataggio tema:", e);
+      }
+    }
+
+    function loadThemeState() {
+      try {
+        const raw = localStorage.getItem(THEME_STORAGE_KEY);
+        if (raw) {
+          state.theme = normalizeThemeObject(JSON.parse(raw));
+        }
+      } catch (e) {
+        state.theme = normalizeThemeObject(null);
+      }
+      applyCurrentTheme();
+    }
+
+    function buildColorGrid() {
+      const grid = document.getElementById("color-grid");
+      grid.innerHTML = "";
+      THEME_FIELDS.forEach(({ key, label }) => {
+        const field = document.createElement("div");
+        field.className = "color-field";
+
+        const lbl = document.createElement("label");
+        lbl.textContent = label;
+        lbl.htmlFor = `picker-${key}`;
+
+        const wrap = document.createElement("div");
+        wrap.className = "color-input-wrap";
+
+        const hexSpan = document.createElement("span");
+        hexSpan.className = "color-hex";
+        hexSpan.id = `hex-${key}`;
+        hexSpan.textContent = state.theme.customColors[key] || "#000000";
+
+        const input = document.createElement("input");
+        input.type = "color";
+        input.className = "color-picker";
+        input.id = `picker-${key}`;
+        input.value = state.theme.customColors[key] || "#000000";
+
+        input.oninput = (e) => {
+          const val = e.target.value;
+          state.theme.mode = "custom";
+          state.theme.customColors[key] = val;
+          hexSpan.textContent = val;
+          applyCurrentTheme();
+          saveThemeState();
+        };
+
+        wrap.append(hexSpan, input);
+        field.append(lbl, wrap);
+        grid.appendChild(field);
+      });
+    }
+
+    function syncColorGridValues() {
+      THEME_FIELDS.forEach(({ key }) => {
+        const val = state.theme.customColors[key] || PRESET_THEMES.light[key];
+        const picker = document.getElementById(`picker-${key}`);
+        const hexSpan = document.getElementById(`hex-${key}`);
+        if (picker) picker.value = val;
+        if (hexSpan) hexSpan.textContent = val;
+      });
+    }
+
+    function renderSavedPresets() {
+      const container = document.getElementById("saved-presets-row");
+      container.innerHTML = "";
+      if (!state.theme.savedPresets.length) return;
+
+      state.theme.savedPresets.forEach((preset) => {
+        const pill = document.createElement("div");
+        pill.className = "preset-pill";
+        pill.title = `Applica tema "${preset.name}"`;
+
+        const swatch = document.createElement("span");
+        swatch.className = "preset-swatch";
+        swatch.style.background = `linear-gradient(135deg, ${preset.colors["--bg"] || "#fff"} 50%, ${preset.colors["--accent"] || "#0969da"} 50%)`;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = preset.name;
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "preset-del";
+        delBtn.textContent = "✕";
+        delBtn.title = "Elimina tema salvato";
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          state.theme.savedPresets = state.theme.savedPresets.filter((p) => p.id !== preset.id);
+          saveThemeState();
+          renderSavedPresets();
+        };
+
+        pill.onclick = () => {
+          state.theme.mode = "custom";
+          state.theme.customColors = { ...PRESET_THEMES.light, ...preset.colors };
+          applyCurrentTheme();
+          saveThemeState();
+          updateThemeDrawerUI();
+          showToast(`Tema "${preset.name}" applicato`);
+        };
+
+        pill.append(swatch, nameSpan, delBtn);
+        container.appendChild(pill);
+      });
+    }
+
+    function updateThemeDrawerUI() {
+      const themeBtn = document.getElementById("btn-theme");
+      themeBtn.classList.toggle("active", state.themeDrawerOpen);
+
+      const drawer = document.getElementById("theme-drawer");
+      drawer.classList.toggle("open", state.themeDrawerOpen);
+
+      document.querySelectorAll("[data-theme-mode]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.themeMode === state.theme.mode);
+      });
+
+      const editor = document.getElementById("custom-theme-editor");
+      const isCustom = state.theme.mode === "custom";
+      editor.classList.toggle("open", isCustom);
+      if (isCustom && state.themeDrawerOpen) {
+        syncColorGridValues();
+        renderSavedPresets();
+      }
+    }
+
+    // --- Normalizzazione Sicura & Conteggio ---
+    function normalizeNodes(nodes, isRootLevel = true) {
+      if (!Array.isArray(nodes)) return [];
+      return nodes.map((n) => {
+        let parsedUnsuspend = null;
+        if (typeof n.unsuspendAt === "number" && Number.isFinite(n.unsuspendAt)) {
+          parsedUnsuspend = n.unsuspendAt;
+        } else if (typeof n.unsuspendAt === "string" && n.unsuspendAt.trim() !== "") {
+          const fromIso = parseDateInputToTimestamp(n.unsuspendAt.trim());
+          parsedUnsuspend = fromIso ?? (Number.isNaN(Date.parse(n.unsuspendAt)) ? null : Date.parse(n.unsuspendAt));
+        }
+
+        const isSuspended = Boolean(n.suspended);
+
+        return {
+          id: typeof n.id === "string" && n.id ? n.id : crypto.randomUUID(),
+          text: typeof n.text === "string" ? n.text : "",
+          note: typeof n.note === "string" ? n.note : "",
+          done: Boolean(n.done),
+          completedAt: typeof n.completedAt === "number" ? n.completedAt : null,
+          suspended: isSuspended,
+          unsuspendAt: isSuspended ? parsedUnsuspend : null,
+          priority: isRootLevel
+            ? 0
+            : [0, 1, 2, 3].includes(Number(n.priority))
+            ? Number(n.priority)
+            : 0,
+          effort: normalizeEffort(n.effort),
+          collapsed: Boolean(n.collapsed),
+          children: normalizeNodes(n.children, false),
+        };
+      });
+    }
+
+    function normalizeArchive(items) {
+      if (!Array.isArray(items)) return [];
+      return items.map((item) => ({
+        id: typeof item.id === "string" && item.id ? item.id : crypto.randomUUID(),
+        text: typeof item.text === "string" ? item.text : "",
+        note: typeof item.note === "string" ? item.note : "",
+        priority: [0, 1, 2, 3].includes(Number(item.priority)) ? Number(item.priority) : 0,
+        effort: normalizeEffort(item.effort),
+        rootCategory: typeof item.rootCategory === "string" ? item.rootCategory : "Livello principale",
+        categoryPath: typeof item.categoryPath === "string" ? item.categoryPath : "Livello principale",
+        completedAt: typeof item.completedAt === "number" ? item.completedAt : Date.now(),
+        archivedAt: typeof item.archivedAt === "number" ? item.archivedAt : Date.now(),
+      }));
+    }
+
+    function normalizeSnapshotsList(rawSnaps) {
+      if (!Array.isArray(rawSnaps)) return [];
+      return rawSnaps
+        .filter((s) => s && s.data && Array.isArray(s.data.tasks))
+        .slice(0, MAX_SNAPSHOTS)
+        .map((s) => {
+          const normTasks = normalizeNodes(s.data.tasks, true);
+          const normArchive = normalizeArchive(s.data.archive || []);
+          return {
+            id: typeof s.id === "string" && s.id ? s.id : crypto.randomUUID(),
+            createdAt: typeof s.createdAt === "number" ? s.createdAt : Date.now(),
+            reason: typeof s.reason === "string" ? s.reason : "Istantanea importata",
+            taskCount: countTotalNodes(normTasks),
+            archiveCount: normArchive.length,
+            data: {
+              tasks: normTasks,
+              archive: normArchive,
+            },
+          };
+        });
+    }
+
+    function countTotalNodes(nodes) {
+      let count = 0;
+      for (const n of nodes) {
+        count += 1 + countTotalNodes(n.children || []);
+      }
+      return count;
+    }
+
+    // --- Snapshot Locali (ultimi 5 in localStorage) ---
+    function loadSnapshots() {
+      try {
+        const raw = localStorage.getItem(SNAPSHOTS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        state.snapshots = normalizeSnapshotsList(parsed);
+      } catch (e) {
+        state.snapshots = [];
+      }
+    }
+
+    function saveSnapshots() {
+      try {
+        localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(state.snapshots));
+      } catch (e) {
+        console.error("Errore salvataggio snapshot:", e);
+      }
+    }
+
+    function createSnapshot(reason = "Istantanea manuale", silent = false) {
+      const taskCount = countTotalNodes(state.tasks);
+      const archiveCount = state.archive.length;
+      const snap = {
+        id: crypto.randomUUID(),
+        createdAt: Date.now(),
+        reason,
+        taskCount,
+        archiveCount,
+        data: {
+          tasks: structuredClone(state.tasks),
+          archive: structuredClone(state.archive),
+        },
+      };
+      state.snapshots.unshift(snap);
+      if (state.snapshots.length > MAX_SNAPSHOTS) {
+        state.snapshots = state.snapshots.slice(0, MAX_SNAPSHOTS);
+      }
+      saveSnapshots();
+      updateBackupDrawerUI();
+      if (!silent) {
+        showToast(`Istantanea salvata (${taskCount} voci)`);
+      }
+    }
+
+    function restoreSnapshot(snapId) {
+      const snap = state.snapshots.find((s) => s.id === snapId);
+      if (!snap || !snap.data) return;
+      createSnapshot("Prima del ripristino istantanea", true);
+      state.tasks = normalizeNodes(snap.data.tasks || [], true);
+      state.archive = normalizeArchive(snap.data.archive || []);
+      state.openNoteIds.clear();
+      state.openSuspendIds.clear();
+      processSuspendedNodes(state.tasks);
+      saveState();
+      render();
+      showToast(`Istantanea ripristinata: ${countTotalNodes(state.tasks)} voci`);
+    }
+
+    function deleteSnapshot(snapId) {
+      state.snapshots = state.snapshots.filter((s) => s.id !== snapId);
+      saveSnapshots();
+      updateBackupDrawerUI();
+    }
+
+    // --- Auto-backup su file (File System Access API) ---
+    async function writeAutoBackupFile() {
+      if (!autoBackupFileHandle) return;
+      try {
+        const writable = await autoBackupFileHandle.createWritable();
+        const payload = JSON.stringify({ tasks: state.tasks, archive: state.archive }, null, 2);
+        await writable.write(payload);
+        await writable.close();
+        lastAutoBackupTime = Date.now();
+        updateBackupDrawerUI();
+      } catch (err) {
+        console.warn("Auto-backup su file interrotto:", err);
+        autoBackupFileHandle = null;
+        lastAutoBackupTime = null;
+        updateBackupDrawerUI();
+        showToast("Connessione al file di auto-backup interrotta", true);
+      }
+    }
+
+    function scheduleAutoBackup() {
+      if (!autoBackupFileHandle) return;
+      clearTimeout(autoBackupTimer);
+      autoBackupTimer = setTimeout(() => {
+        writeAutoBackupFile();
+      }, 900);
+    }
+
+    async function linkAutoBackupFile() {
+      if (!("showSaveFilePicker" in window)) {
+        showToast("File System Access API non supportata da questo browser", true);
+        return;
+      }
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: `sticky-todo-autobackup.json`,
+          types: [
+            {
+              description: "File di backup JSON",
+              accept: { "application/json": [".json"] },
+            },
+          ],
+        });
+        autoBackupFileHandle = handle;
+        await writeAutoBackupFile();
+        showToast(`Auto-backup collegato: ${handle.name}`);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          showToast("Impossibile collegare il file di backup", true);
+        }
+      }
+    }
+
+    function unlinkAutoBackupFile() {
+      autoBackupFileHandle = null;
+      lastAutoBackupTime = null;
+      clearTimeout(autoBackupTimer);
+      updateBackupDrawerUI();
+      showToast("Auto-backup su file scollegato");
+    }
+
+    // --- Persistenza immediata in localStorage ---
+    function saveState() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ tasks: state.tasks, archive: state.archive })
+        );
+        scheduleAutoBackup();
+      } catch (e) {
+        console.error("Errore salvataggio localStorage:", e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.tasks = normalizeNodes(parsed.tasks || [], true);
+          state.archive = normalizeArchive(parsed.archive || []);
+        } else {
+          state.tasks = normalizeNodes(DEFAULT_TASKS, true);
+          state.archive = [];
+          saveState();
+        }
+      } catch (e) {
+        state.tasks = normalizeNodes(DEFAULT_TASKS, true);
+        state.archive = [];
+      }
+    }
+
+    window.addEventListener("beforeunload", () => {
+      saveState();
+      if (autoBackupFileHandle) {
+        writeAutoBackupFile();
+      }
+    });
+
+    // --- Logica Ricerca & Filtri ---
+    function isFilterActive() {
+      return (
+        state.searchQuery.trim() !== "" ||
+        state.filterStatus !== "all"
+      );
+    }
+
+    function nodeMatchesFilter(node) {
+      const q = state.searchQuery.trim().toLowerCase();
+      if (q) {
+        const inText = (node.text || "").toLowerCase().includes(q);
+        const inNote = (node.note || "").toLowerCase().includes(q);
+        if (!inText && !inNote) return false;
+      }
+
+      if (state.filterStatus === "active_all" && node.suspended) return false;
+      if (state.filterStatus === "suspended" && !node.suspended) return false;
+
+      return true;
+    }
+
+    function filterTreeForDisplay(nodes) {
+      const result = [];
+      for (const node of nodes) {
+        const selfMatches = nodeMatchesFilter(node);
+        const filteredChildren = node.children?.length
+          ? filterTreeForDisplay(node.children)
+          : [];
+
+        if (selfMatches || filteredChildren.length > 0) {
+          result.push({
+            node,
+            selfMatches,
+            children: filteredChildren,
+          });
+        }
+      }
+      return result;
+    }
+
+    // --- Logica Archivio (3 giorni o manuale) ---
+    function archiveCompletedTasks({ manual = false } = {}) {
+      const now = Date.now();
+      let movedCount = 0;
+
+      function sweep(list, ancestors = []) {
+        const remaining = [];
+        for (const node of list) {
+          const isExpired =
+            node.done &&
+            (manual || (node.completedAt && now - node.completedAt >= THREE_DAYS_MS));
+
+          if (isExpired) {
+            const rootCategory = ancestors[0]?.text || "Livello principale";
+            const fullPath =
+              ancestors.map((a) => a.text || "(Senza nome)").join(" · ") ||
+              "Livello principale";
+
+            const pendingChildren = [];
+            function collectChildren(children, subAncestors) {
+              for (const child of children) {
+                if (child.done || manual) {
+                  const childFullPath = subAncestors
+                    .map((a) => a.text || "(Senza nome)")
+                    .join(" · ");
+                  state.archive.unshift({
+                    id: child.id,
+                    text: child.text,
+                    note: child.note || "",
+                    priority: child.priority || 0,
+                    effort: normalizeEffort(child.effort),
+                    rootCategory: subAncestors[0]?.text || rootCategory,
+                    categoryPath: childFullPath || fullPath,
+                    completedAt: child.completedAt || now,
+                    archivedAt: now,
+                  });
+                  movedCount++;
+                  if (child.children?.length) {
+                    collectChildren(child.children, [...subAncestors, child]);
+                  }
+                } else {
+                  pendingChildren.push(child);
+                }
+              }
+            }
+
+            if (node.children?.length) {
+              collectChildren(node.children, [...ancestors, node]);
+            }
+
+            state.archive.unshift({
+              id: node.id,
+              text: node.text,
+              note: node.note || "",
+              priority: node.priority || 0,
+              effort: normalizeEffort(node.effort),
+              rootCategory,
+              categoryPath: fullPath,
+              completedAt: node.completedAt || now,
+              archivedAt: now,
+            });
+            movedCount++;
+            remaining.push(...pendingChildren);
+          } else {
+            if (node.children?.length) {
+              node.children = sweep(node.children, [...ancestors, node]);
+            }
+            remaining.push(node);
+          }
+        }
+        return remaining;
+      }
+
+      state.tasks = sweep(state.tasks, []);
+      if (movedCount > 0) saveState();
+      return movedCount;
+    }
+
+    function hasAnyCompletedTask(nodes = state.tasks) {
+      for (const n of nodes) {
+        if (n.done) return true;
+        if (n.children?.length && hasAnyCompletedTask(n.children)) return true;
+      }
+      return false;
+    }
+
+    function restoreArchivedItem(archiveId) {
+      const idx = state.archive.findIndex((item) => item.id === archiveId);
+      if (idx === -1) return;
+      const [item] = state.archive.splice(idx, 1);
+
+      const hasRootCategory = Boolean(
+        item.rootCategory && item.rootCategory !== "Livello principale"
+      );
+
+      const restoredNode = {
+        id: item.id,
+        text: item.text,
+        note: item.note || "",
+        done: false,
+        completedAt: null,
+        suspended: false,
+        unsuspendAt: null,
+        priority: hasRootCategory ? item.priority || 0 : 0,
+        effort: normalizeEffort(item.effort),
+        collapsed: false,
+        children: [],
+      };
+
+      if (hasRootCategory) {
+        let rootCat = state.tasks.find(
+          (t) => t.text.trim().toLowerCase() === item.rootCategory.trim().toLowerCase()
+        );
+        if (!rootCat) {
+          rootCat = {
+            id: crypto.randomUUID(),
+            text: item.rootCategory,
+            note: "",
+            done: false,
+            completedAt: null,
+            suspended: false,
+            unsuspendAt: null,
+            priority: 0,
+            effort: 0,
+            collapsed: false,
+            children: [],
+          };
+          state.tasks.push(rootCat);
+        }
+        rootCat.collapsed = false;
+        rootCat.children.push(restoredNode);
+      } else {
+        state.tasks.push(restoredNode);
+      }
+
+      saveState();
+      render();
+    }
+
+    // --- Ricerca & Manipolazione Albero ---
+    function findNodeContext(id, list = state.tasks, parent = null, depth = 0) {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].id === id) {
+          return { node: list[i], list, index: i, parent, depth };
+        }
+        if (list[i].children?.length) {
+          const found = findNodeContext(id, list[i].children, list[i], depth + 1);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function isDescendant(parentNode, targetId) {
+      if (!parentNode?.children?.length) return false;
+      for (const child of parentNode.children) {
+        if (child.id === targetId || isDescendant(child, targetId)) return true;
+      }
+      return false;
+    }
+
+    function getDropPosition(e, rowEl) {
+      const rect = rowEl.getBoundingClientRect();
+      const ratio = (e.clientY - rect.top) / rect.height;
+      if (ratio < 0.25) return "top";
+      if (ratio > 0.75) return "bottom";
+      return "inside";
+    }
+
+    function clearDragClasses() {
+      document.body.classList.remove("is-dragging");
+      document
+        .querySelectorAll(".drag-over-top, .drag-over-bottom, .drag-over-inside, .dragging, .drag-over")
+        .forEach((el) =>
+          el.classList.remove("drag-over-top", "drag-over-bottom", "drag-over-inside", "dragging", "drag-over")
+        );
+    }
+
+    function moveNodeToRoot(sourceId, position = "end") {
+      if (!sourceId) return;
+      const sourceCtx = findNodeContext(sourceId);
+      if (!sourceCtx || !sourceCtx.parent) return;
+
+      const [movedNode] = sourceCtx.list.splice(sourceCtx.index, 1);
+      movedNode.priority = 0;
+      if (position === "start") state.tasks.unshift(movedNode);
+      else state.tasks.push(movedNode);
+      saveState();
+      render();
+    }
+
+    function outdentNode(id) {
+      const ctx = findNodeContext(id);
+      if (!ctx || !ctx.parent) return;
+      const parentCtx = findNodeContext(ctx.parent.id);
+      if (!parentCtx) return;
+
+      ctx.list.splice(ctx.index, 1);
+      if (parentCtx.depth === 0) {
+        ctx.node.priority = 0;
+      }
+      parentCtx.list.splice(parentCtx.index + 1, 0, ctx.node);
+      saveState();
+      render();
+      focusNode(ctx.node.id);
+    }
+
+    function moveNode(sourceId, targetId, position) {
+      if (!sourceId || !targetId || sourceId === targetId) return;
+      const sourceCtx = findNodeContext(sourceId);
+      const targetCtx = findNodeContext(targetId);
+      if (!sourceCtx || !targetCtx) return;
+      if (isDescendant(sourceCtx.node, targetId)) return;
+
+      const [movedNode] = sourceCtx.list.splice(sourceCtx.index, 1);
+      const updatedTargetCtx = findNodeContext(targetId);
+      if (!updatedTargetCtx) return;
+
+      if (position === "inside") {
+        updatedTargetCtx.node.collapsed = false;
+        updatedTargetCtx.node.children.push(movedNode);
+      } else {
+        const insertIndex = position === "top" ? updatedTargetCtx.index : updatedTargetCtx.index + 1;
+        if (updatedTargetCtx.depth === 0) {
+          movedNode.priority = 0;
+        }
+        updatedTargetCtx.list.splice(insertIndex, 0, movedNode);
+      }
+
+      saveState();
+      render();
+    }
+
+    function flattenTasks(nodes = state.tasks, ancestors = [], acc = []) {
+      for (const node of nodes) {
+        const depth = ancestors.length;
+        const categoryPath = ancestors.map((a) => a.text || "(Senza nome)").join(" · ");
+        acc.push({ node, categoryPath, depth });
+        if (node.children?.length) {
+          flattenTasks(node.children, [...ancestors, node], acc);
+        }
+      }
+      return acc;
+    }
+
+    function focusNode(id, atEnd = true) {
+      requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-id="${CSS.escape(id)}"] .node-text`);
+        if (!el) return;
+        el.focus();
+        if (atEnd && el.childNodes.length > 0) {
+          const range = document.createRange();
+          const sel = window.getSelection();
+          range.selectNodeContents(el);
+          range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      });
+    }
+
+    function focusNote(id) {
+      requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-id="${CSS.escape(id)}"] .node-note-box`);
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      });
+    }
+
+    function formatDate(ts) {
+      if (!ts) return "";
+      return new Date(ts).toLocaleDateString("it-IT", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }
+
+    function formatTime(ts) {
+      if (!ts) return "";
+      return new Date(ts).toLocaleTimeString("it-IT", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+    }
+
+    function updateBackupDrawerUI() {
+      const snapBtn = document.getElementById("btn-snapshots");
+      snapBtn.textContent = `Backup · ${state.snapshots.length}`;
+      snapBtn.classList.toggle("active", state.backupDrawerOpen);
+      snapBtn.classList.toggle("auto-linked", Boolean(autoBackupFileHandle) && !state.backupDrawerOpen);
+
+      const drawer = document.getElementById("backup-drawer");
+      drawer.classList.toggle("open", state.backupDrawerOpen);
+
+      const fullInfoEl = document.getElementById("full-export-info");
+      if (fullInfoEl) {
+        const presetCount = state.theme.savedPresets.length;
+        fullInfoEl.textContent = `${countTotalNodes(state.tasks)} task, ${state.archive.length} archivio, ${state.snapshots.length} snapshot, ${presetCount} temi`;
+      }
+
+      const autoSection = document.getElementById("autobackup-section");
+      if (!("showSaveFilePicker" in window)) {
+        autoSection.style.display = "none";
+      } else {
+        autoSection.style.display = "flex";
+        const statusEl = document.getElementById("autobackup-status");
+        const linkBtn = document.getElementById("btn-link-file");
+        const unlinkBtn = document.getElementById("btn-unlink-file");
+
+        if (autoBackupFileHandle) {
+          const timeStr = lastAutoBackupTime ? ` · salvato alle ${formatTime(lastAutoBackupTime)}` : "";
+          const linked = document.createElement("strong");
+          linked.textContent = `● ${autoBackupFileHandle.name}`;
+          statusEl.replaceChildren(linked, timeStr);
+          linkBtn.textContent = "Cambia file";
+          unlinkBtn.style.display = "inline-block";
+        } else {
+          statusEl.textContent = "Nessun file collegato (salva su disco ad ogni modifica)";
+          linkBtn.textContent = "Collega file";
+          unlinkBtn.style.display = "none";
+        }
+      }
+
+      if (!state.backupDrawerOpen) return;
+      const listEl = document.getElementById("snapshot-list");
+      listEl.replaceChildren();
+      if (!state.snapshots.length) {
+        const empty = document.createElement("div");
+        empty.className = "snapshot-empty";
+        empty.textContent = "Nessuna istantanea salvata. Vengono create automaticamente prima di importazioni o svuotamenti.";
+        listEl.appendChild(empty);
+        return;
+      }
+
+      state.snapshots.forEach((snap) => {
+        const item = document.createElement("div");
+        item.className = "snapshot-item";
+
+        const meta = document.createElement("div");
+        meta.className = "snapshot-meta";
+
+        const reason = document.createElement("div");
+        reason.className = "snapshot-reason";
+        reason.textContent = snap.reason;
+        reason.title = snap.reason;
+
+        const sub = document.createElement("div");
+        sub.className = "snapshot-sub";
+        sub.textContent = `${formatDate(snap.createdAt)} · ${snap.taskCount} voci, ${snap.archiveCount} archiviate`;
+
+        meta.append(reason, sub);
+
+        const actions = document.createElement("div");
+        actions.className = "snapshot-actions";
+
+        const restoreBtn = document.createElement("button");
+        restoreBtn.textContent = "↩ Ripristina";
+        restoreBtn.title = "Ripristina questa istantanea";
+        restoreBtn.onclick = () => restoreSnapshot(snap.id);
+
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "✕";
+        delBtn.title = "Elimina istantanea";
+        delBtn.onclick = () => deleteSnapshot(snap.id);
+
+        actions.append(restoreBtn, delBtn);
+        item.append(meta, actions);
+        listEl.appendChild(item);
+      });
+    }
+
+    function updateToolbarState() {
+      const isArchive = state.view === "archive";
+      document.getElementById("btn-add-root").style.display = isArchive ? "none" : "";
+      const priorityBtn = document.getElementById("btn-sort-priority");
+      priorityBtn.style.display = isArchive ? "none" : "";
+      priorityBtn.textContent = "Priorità";
+      priorityBtn.classList.toggle("active", state.sortByPriority);
+      priorityBtn.setAttribute("aria-pressed", String(state.sortByPriority));
+      const effortBtn = document.getElementById("btn-sort-effort");
+      effortBtn.style.display = isArchive ? "none" : "";
+      effortBtn.classList.toggle("active", state.sortByEffort);
+      effortBtn.setAttribute("aria-pressed", String(state.sortByEffort));
+      effortBtn.title = state.sortByEffort ? "Torna alla vista manuale" : "Ordina per effort crescente";
+      document.getElementById("filter-bar").style.display = isArchive ? "none" : "flex";
+      document.getElementById("hint-bar").hidden = isArchive;
+
+      const archiveNowBtn = document.getElementById("btn-archive-now");
+      archiveNowBtn.style.display = isArchive ? "none" : "";
+      archiveNowBtn.disabled = !hasAnyCompletedTask();
+
+      const viewArchiveBtn = document.getElementById("btn-view-archive");
+      viewArchiveBtn.textContent = isArchive
+        ? "‹ Attività"
+        : `Archivio · ${state.archive.length}`;
+      viewArchiveBtn.classList.toggle("active", isArchive);
+
+      updateThemeDrawerUI();
+      updateBackupDrawerUI();
+      syncMobileSettingsUI();
+
+      // Aggiorna stato UI filtri
+      const searchInput = document.getElementById("task-search");
+      if (searchInput.value !== state.searchQuery) {
+        searchInput.value = state.searchQuery;
+      }
+      document
+        .getElementById("btn-clear-search")
+        .classList.toggle("visible", state.searchQuery.length > 0);
+
+      document.querySelectorAll("[data-filter-status]").forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.filterStatus === state.filterStatus));
+        btn.classList.toggle("active", btn.dataset.filterStatus === state.filterStatus);
+      });
+
+      document.getElementById("btn-reset-filters").style.display = isFilterActive()
+        ? "inline-block"
+        : "none";
+    }
+
+    function getNoteButtonTitle(node, isOpen) {
+      const text = (node.note || "").trim();
+      if (isOpen) return "Chiudi nota (Esc)";
+      if (text) return `Mostra nota: ${text.length > 80 ? text.slice(0, 80) + "…" : text}`;
+      return "Aggiungi nota (Alt+N)";
+    }
+
+    function getSuspendButtonTitle(node, isOpen) {
+      if (isOpen) return "Chiudi impostazioni sospensione";
+      if (node.suspended) {
+        return node.unsuspendAt
+          ? `Sospesa fino al ${formatShortDay(node.unsuspendAt)} — clicca per gestire`
+          : "Sospesa — clicca per gestire";
+      }
+      return "Metti in sospeso";
+    }
+
+    // --- Costruzione componente Sospensione per riga ---
+    function createSuspendBar(node) {
+      const bar = document.createElement("div");
+      bar.className = "suspend-bar";
+
+      const label = document.createElement("span");
+      label.textContent = "De-sospensione:";
+
+      const dateInput = document.createElement("input");
+      dateInput.type = "date";
+      dateInput.className = "suspend-date-input";
+      dateInput.value = formatDateInputValue(node.unsuspendAt);
+      dateInput.title = "Data opzionale di riattivazione automatica";
+      dateInput.onchange = (e) => {
+        const ts = parseDateInputToTimestamp(e.target.value);
+        node.unsuspendAt = ts;
+        saveState();
+        render();
+        if (ts) {
+          showToast(`De-sospensione impostata al ${formatShortDay(ts)}`);
+        }
+      };
+
+      const clearDateBtn = document.createElement("button");
+      clearDateBtn.textContent = "Senza data";
+      clearDateBtn.title = "Lascia sospesa senza data automatica";
+      clearDateBtn.disabled = !node.unsuspendAt;
+      clearDateBtn.onclick = () => {
+        node.unsuspendAt = null;
+        saveState();
+        render();
+      };
+
+      const resumeBtn = document.createElement("button");
+      resumeBtn.textContent = "▶ Riattiva";
+      resumeBtn.title = "Riattiva subito la voce";
+      resumeBtn.onclick = () => {
+        node.suspended = false;
+        node.unsuspendAt = null;
+        state.openSuspendIds.delete(node.id);
+        saveState();
+        render();
+        showToast("Voce riattivata");
+      };
+
+      const closeBtn = document.createElement("button");
+      closeBtn.textContent = "✕";
+      closeBtn.title = "Chiudi pannello sospensione";
+      closeBtn.onclick = () => {
+        state.openSuspendIds.delete(node.id);
+        render();
+      };
+
+      bar.append(label, dateInput, clearDateBtn, resumeBtn, closeBtn);
+      return bar;
+    }
+
+    function appendSuspendControls(actionsEl, node, isSuspendOpen) {
+      if (node.suspended) {
+        const pill = document.createElement("button");
+        pill.className = "suspended-pill";
+        pill.textContent = node.unsuspendAt
+          ? `⏸ fino al ${formatShortDay(node.unsuspendAt)}`
+          : "⏸ sospeso";
+        pill.title = "Clicca per modificare data o riattivare";
+        pill.onclick = (e) => {
+          e.stopPropagation();
+          if (state.openSuspendIds.has(node.id)) {
+            state.openSuspendIds.delete(node.id);
+          } else {
+            state.openSuspendIds.clear();
+            state.openSuspendIds.add(node.id);
+          }
+          render();
+        };
+        actionsEl.appendChild(pill);
+        return;
+      }
+
+      const suspBtn = document.createElement("button");
+      suspBtn.className = `suspend-btn ${isSuspendOpen ? "is-open" : ""}`;
+      suspBtn.textContent = "⏸";
+      suspBtn.title = getSuspendButtonTitle(node, isSuspendOpen);
+      suspBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleSuspendNode(node.id);
+      };
+      actionsEl.appendChild(suspBtn);
+    }
+
+    function createNoteBox(node) {
+      const noteEl = document.createElement("textarea");
+      noteEl.className = "node-note-box";
+      noteEl.placeholder = "Scrivi una nota… (Esc per chiudere)";
+      noteEl.setAttribute("aria-label", "Nota");
+      noteEl.rows = 2;
+      noteEl.value = node.note || "";
+      noteEl.oninput = () => {
+        node.note = noteEl.value;
+        noteEl.closest(".node-row")?.querySelector(".note-btn")
+          ?.classList.toggle("has-note", Boolean(node.note.trim()));
+        saveState();
+      };
+      noteEl.onkeydown = (e) => {
+        if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!node.note.trim()) node.note = "";
+          state.openNoteIds.delete(node.id);
+          saveState();
+          render();
+          focusNode(node.id);
+        }
+      };
+      return noteEl;
+    }
+
+    // --- Rendering ---
+    function render() {
+      if (processSuspendedNodes(state.tasks)) {
+        saveState();
+      }
+      updateToolbarState();
+      const container = document.getElementById("tree-container");
+      container.innerHTML = "";
+
+      if (state.view === "archive") {
+        renderArchiveView(container);
+      } else if (state.sortByPriority || state.sortByEffort) {
+        renderPrioritySections(container, state.sortByEffort);
+      } else {
+        const filtering = isFilterActive();
+        if (filtering) {
+          const filteredTree = filterTreeForDisplay(state.tasks);
+          if (!filteredTree.length) {
+            const empty = document.createElement("div");
+            empty.className = "archive-empty";
+            empty.textContent = "Nessuna voce corrisponde ai filtri selezionati.";
+            container.appendChild(empty);
+          } else {
+            renderFilteredTreeNodes(filteredTree, container, 0);
+          }
+        } else {
+          container.appendChild(createRootDropzone("↑ Rilascia qui per livello principale (inizio)", "start"));
+          renderTreeNodes(state.tasks, container, 0);
+          if (!state.tasks.length) {
+            const empty = document.createElement("div");
+            empty.className = "archive-empty";
+            empty.textContent = "Nessuna attività. Usa + Voce per iniziare.";
+            container.appendChild(empty);
+          }
+          container.appendChild(createRootDropzone("↓ Rilascia qui per livello principale (fine)", "end"));
+        }
+      }
+      if (state.view !== "archive" && state.searchQuery.trim()) {
+        const matches = matchingArchivedItems(state.searchQuery);
+        const section = document.createElement("section");
+        section.className = "search-archive-section";
+        const title = document.createElement("h2");
+        title.className = "section-label";
+        title.textContent = `Archivio · ${matches.length}`;
+        section.appendChild(title);
+        const list = document.createElement("div");
+        section.appendChild(list);
+        renderArchiveList(list, matches, true);
+        container.appendChild(section);
+      }
+    }
+
+    function renderArchiveView(container) {
+      const header = document.createElement("div");
+      header.className = "archive-header";
+
+      const search = document.createElement("input");
+      search.type = "search";
+      search.setAttribute("aria-label", "Cerca nell’archivio");
+      search.className = "archive-search";
+      search.placeholder = "Filtra archivio per testo, nota o categoria...";
+      search.value = state.archiveFilter;
+      search.oninput = (e) => {
+        state.archiveFilter = e.target.value;
+        renderArchiveList(listContainer);
+      };
+
+      const clearBtn = document.createElement("button");
+      clearBtn.textContent = "Svuota";
+      clearBtn.title = "Elimina definitivamente tutto l'archivio";
+      clearBtn.onclick = () => {
+        if (!state.archive.length) return;
+        const count = state.archive.length;
+        createSnapshot(`Prima di svuotare archivio (${count} voci)`, true);
+        state.archive = [];
+        saveState();
+        render();
+        showToast(`Archivio svuotato (istantanea creata)`);
+      };
+
+      header.append(search, clearBtn);
+      container.appendChild(header);
+
+      const listContainer = document.createElement("div");
+      container.appendChild(listContainer);
+      renderArchiveList(listContainer);
+    }
+
+    function matchingArchivedItems(query) {
+      const q = query.trim().toLocaleLowerCase("it");
+      return state.archive.filter(item => !q ||
+        [item.text, item.note, item.categoryPath, item.rootCategory]
+          .some(value => (value || "").toLocaleLowerCase("it").includes(q)));
+    }
+
+    function renderArchiveList(container, filtered = matchingArchivedItems(state.archiveFilter), fromSearch = false) {
+      container.replaceChildren();
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "archive-empty";
+        empty.textContent = fromSearch ? "Nessuna voce archiviata corrispondente." : state.archive.length
+          ? "Nessun risultato trovato."
+          : "L'archivio è vuoto.\nLe voci spuntate passano qui dopo 3 giorni oppure subito premendo «📥 Archivia».";
+        container.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "archive-item";
+
+        const top = document.createElement("div");
+        top.className = "archive-item-top";
+
+        const text = document.createElement("div");
+        text.className = "archive-item-text";
+        text.textContent = item.text || "(Senza titolo)";
+
+        const actions = document.createElement("div");
+        actions.className = "archive-actions";
+
+        const restoreBtn = document.createElement("button");
+        restoreBtn.textContent = "↩";
+        restoreBtn.title = "Ripristina nei task attivi";
+        restoreBtn.onclick = () => restoreArchivedItem(item.id);
+
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "🗑️";
+        delBtn.title = "Elimina definitivamente";
+        delBtn.onclick = () => {
+          state.archive = state.archive.filter((a) => a.id !== item.id);
+          saveState();
+          render();
+        };
+
+        actions.append(restoreBtn, delBtn);
+        top.append(text, actions);
+        card.appendChild(top);
+
+        if (item.note && item.note.trim() !== "") {
+          const noteEl = document.createElement("div");
+          noteEl.className = "archive-item-note";
+          noteEl.textContent = item.note;
+          card.appendChild(noteEl);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "archive-item-meta";
+
+        const badges = document.createElement("div");
+        badges.className = "archive-badges";
+
+        if (item.priority > 0) {
+          const prio = document.createElement("span");
+          prio.className = "prio-badge";
+          prio.style.opacity = "1";
+          prio.dataset.prio = item.priority;
+          prio.textContent = PRIO_LABELS[item.priority];
+          badges.appendChild(prio);
+        }
+
+        const cat = document.createElement("span");
+        cat.className = "category-tag";
+        cat.textContent = item.categoryPath || item.rootCategory || "Livello principale";
+        cat.title = `Categoria: ${cat.textContent}`;
+        badges.appendChild(cat);
+
+        const dateEl = document.createElement("span");
+        dateEl.className = "archive-date";
+        dateEl.textContent = formatDate(item.completedAt);
+
+        meta.append(badges, dateEl);
+        card.appendChild(meta);
+        container.appendChild(card);
+      });
+    }
+
+    function createRootDropzone(label, position) {
+      const zone = document.createElement("div");
+      zone.className = "root-dropzone";
+      zone.textContent = label;
+      zone.ondragover = (e) => {
+        e.preventDefault();
+        if (!draggedId) return;
+        e.dataTransfer.dropEffect = "move";
+        zone.classList.add("drag-over");
+      };
+      zone.ondragleave = () => zone.classList.remove("drag-over");
+      zone.ondrop = (e) => {
+        e.preventDefault();
+        const sourceId = draggedId || e.dataTransfer.getData("text/plain");
+        clearDragClasses();
+        draggedId = null;
+        moveNodeToRoot(sourceId, position);
+      };
+      return zone;
+    }
+
+    function createEffortSlot(node) {
+      const slot = document.createElement("div");
+      slot.className = "slot-effort";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "effort-btn";
+
+      function updateButton() {
+        const level = normalizeEffort(node.effort);
+        const next = (level + 1) % 4;
+        btn.dataset.effort = String(level);
+        btn.title = `Effort: ${EFFORT_LABELS[level]} — Clicca per impostare: ${EFFORT_LABELS[next]}`;
+        btn.setAttribute("aria-label", btn.title);
+        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${[1, 2, 3].map((n) => {
+          const h = 3 + n * 3;
+          return `<rect x="${1 + (n - 1) * 5}" y="${15 - h}" width="3.5" height="${h}" rx="0.8" fill="currentColor" opacity="${n <= level ? 1 : 0.30}"/>`;
+        }).join("")}</svg>`;
+      }
+
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const keyboard = e.detail === 0;
+        node.effort = (normalizeEffort(node.effort) + 1) % 4;
+        saveState();
+        if (state.sortByEffort) {
+          render();
+          if (keyboard) {
+            document.querySelector(`[data-id="${CSS.escape(node.id)}"] .effort-btn`)?.focus();
+          }
+        } else {
+          updateButton();
+        }
+      };
+      updateButton();
+      slot.appendChild(btn);
+      return slot;
+    }
+
+    function renderPrioritySections(container, byEffort = false) {
+      const filtering = isFilterActive();
+      const flat = flattenTasks()
+        .filter(({ depth }) => byEffort || depth > 0 || state.searchQuery.trim())
+        .filter(({ node }) => !filtering || nodeMatchesFilter(node));
+
+      if (!flat.length) {
+        const empty = document.createElement("div");
+        empty.className = "archive-empty";
+        empty.textContent = "Nessuna voce corrisponde ai filtri selezionati.";
+        container.appendChild(empty);
+        return;
+      }
+
+      const sections = byEffort ? [
+        { key: "p1", label: "Effort — Basso", match: (n) => !n.done && normalizeEffort(n.effort) === 1 },
+        { key: "p2", label: "Effort — Medio", match: (n) => !n.done && normalizeEffort(n.effort) === 2 },
+        { key: "p3", label: "Effort — Alto", match: (n) => !n.done && normalizeEffort(n.effort) === 3 },
+        { key: "p0", label: "Effort non valorizzato", match: (n) => !n.done && normalizeEffort(n.effort) === 0 },
+        { key: "done", label: "Completate (in attesa di archivio)", match: (n) => n.done },
+      ] : [
+        { key: "p3", label: "Priorità P1 — Alta", match: (n) => !n.done && (n.priority || 0) === 3 },
+        { key: "p2", label: "Priorità P2 — Media", match: (n) => !n.done && (n.priority || 0) === 2 },
+        { key: "p1", label: "Priorità P3 — Bassa", match: (n) => !n.done && (n.priority || 0) === 1 },
+        { key: "p0", label: "Senza priorità", match: (n) => !n.done && (n.priority || 0) === 0 },
+        { key: "done", label: "Completate (in attesa di archivio)", match: (n) => n.done },
+      ];
+
+      sections.forEach((sec) => {
+        const items = flat.filter(({ node }) => sec.match(node));
+        if (!items.length) return;
+
+        const sectionEl = document.createElement("div");
+        sectionEl.className = "prio-section";
+
+        const titleEl = document.createElement("div");
+        titleEl.className = `prio-section-title ${sec.key}`;
+        titleEl.innerHTML = `<span>${sec.label}</span><span>${items.length}</span>`;
+        sectionEl.appendChild(titleEl);
+
+        items.forEach(({ node, categoryPath, depth }) => {
+          const row = buildNodeRow(node, depth, { isFiltered: true, flat: true });
+          const catTag = document.createElement("button");
+          catTag.className = "category-tag clickable";
+          catTag.textContent = categoryPath || "Livello principale";
+          catTag.title = "Torna alla vista gerarchica";
+          catTag.onclick = () => {
+            state.sortByPriority = state.sortByEffort = false;
+            state.filteredCollapsed.clear();
+            const ctx = findNodeContext(node.id);
+            let parent = ctx?.parent;
+            while (parent) {
+              parent.collapsed = false;
+              parent = findNodeContext(parent.id)?.parent;
+            }
+            render();
+            focusNode(node.id);
+          };
+          row.querySelector(".row-actions").appendChild(catTag);
+          sectionEl.appendChild(row);
+        });
+
+        container.appendChild(sectionEl);
+      });
+    }
+
+    function buildNodeRow(node, depth, { isFiltered = false, selfMatches = true, hasFilteredChildren = false, flat = false } = {}) {
+      const isRoot = depth === 0;
+      const row = document.createElement("div");
+      row.className = `node-row ${isRoot ? "is-root" : ""} ${node.done ? "is-done" : ""} ${
+        node.suspended ? "is-suspended" : ""
+      } ${isFiltered && !selfMatches ? "is-context-only" : ""}`;
+      row.dataset.id = node.id;
+
+      if (!isFiltered) {
+        row.draggable = true;
+
+        row.ondragstart = (e) => {
+          if (
+            document.activeElement === textEl ||
+            document.activeElement?.classList.contains("node-note-box") ||
+            document.activeElement?.classList.contains("suspend-date-input")
+          ) {
+            e.preventDefault();
+            return;
+          }
+          draggedId = node.id;
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", node.id);
+          requestAnimationFrame(() => {
+            document.body.classList.add("is-dragging");
+            row.classList.add("dragging");
+          });
+        };
+
+        row.ondragover = (e) => {
+          e.preventDefault();
+          if (!draggedId || draggedId === node.id) return;
+          e.dataTransfer.dropEffect = "move";
+          const pos = getDropPosition(e, row);
+          row.classList.remove("drag-over-top", "drag-over-bottom", "drag-over-inside");
+          if (pos === "top") row.classList.add("drag-over-top");
+          else if (pos === "bottom") row.classList.add("drag-over-bottom");
+          else row.classList.add("drag-over-inside");
+        };
+
+        row.ondragleave = (e) => {
+          if (!row.contains(e.relatedTarget)) {
+            row.classList.remove("drag-over-top", "drag-over-bottom", "drag-over-inside");
+          }
+        };
+
+        row.ondrop = (e) => {
+          e.preventDefault();
+          const pos = getDropPosition(e, row);
+          const sourceId = draggedId || e.dataTransfer.getData("text/plain");
+          clearDragClasses();
+          draggedId = null;
+          moveNode(sourceId, node.id, pos);
+        };
+
+        row.ondragend = () => {
+          draggedId = null;
+          clearDragClasses();
+        };
+      }
+
+      const hasKids = isFiltered ? hasFilteredChildren : node.children.length > 0;
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = `toggle-btn ${hasKids ? "" : "empty"}`;
+      const collapsed = isFiltered ? state.filteredCollapsed.has(node.id) : node.collapsed;
+      toggle.textContent = collapsed ? "›" : "⌄";
+      toggle.disabled = !hasKids;
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      toggle.setAttribute("aria-label", collapsed ? "Espandi sottovoci" : "Chiudi sottovoci");
+      toggle.onclick = () => {
+        if (isFiltered) {
+          if (collapsed) state.filteredCollapsed.delete(node.id);
+          else state.filteredCollapsed.add(node.id);
+        } else {
+          node.collapsed = !node.collapsed;
+          saveState();
+        }
+        render();
+        document.querySelector(`[data-id="${CSS.escape(node.id)}"] .toggle-btn`)?.focus({preventScroll: true});
+      };
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "checkbox";
+      cb.setAttribute("aria-label", "Segna come completata");
+      cb.checked = node.done;
+      cb.onchange = () => {
+        node.done = cb.checked;
+        node.completedAt = cb.checked ? Date.now() : null;
+        if (cb.checked) {
+          node.suspended = false;
+          node.unsuspendAt = null;
+          state.openSuspendIds.delete(node.id);
+        }
+        saveState();
+        render();
+      };
+
+      const contentEl = document.createElement("div");
+      contentEl.className = "node-content";
+
+      const textEl = document.createElement("div");
+      textEl.className = "node-text";
+      textEl.contentEditable = "plaintext-only";
+      textEl.setAttribute("aria-label", "Testo attività");
+      textEl.spellcheck = false;
+      textEl.textContent = node.text;
+      textEl.oninput = () => {
+        node.text = textEl.textContent;
+        saveState();
+      };
+      textEl.onkeydown = (e) => handleKeyDown(e, node.id);
+
+      contentEl.appendChild(textEl);
+
+      const isSuspendOpen = state.openSuspendIds.has(node.id) && node.suspended;
+      if (isSuspendOpen) {
+        contentEl.appendChild(createSuspendBar(node));
+      }
+
+      const hasNote = Boolean(node.note && node.note.trim() !== "");
+      const isNoteOpen = state.openNoteIds.has(node.id);
+      if (isNoteOpen) {
+        contentEl.appendChild(createNoteBox(node));
+      }
+
+      const actionsEl = document.createElement("div");
+      actionsEl.className = "row-actions";
+
+      const outdentSlot = document.createElement("div");
+      outdentSlot.className = "slot-outdent";
+      if (depth > 0 && !isFiltered) {
+        const outdentBtn = document.createElement("button");
+        outdentBtn.className = "outdent-btn";
+        outdentBtn.textContent = "⇤";
+        outdentBtn.title = "Sposta a livello superiore (Shift+Tab)";
+        outdentBtn.onclick = (e) => {
+          e.stopPropagation();
+          outdentNode(node.id);
+        };
+        outdentSlot.appendChild(outdentBtn);
+      }
+      actionsEl.appendChild(outdentSlot);
+
+      const suspSlot = document.createElement("div");
+      suspSlot.className = "slot-suspend";
+      appendSuspendControls(suspSlot, node, isSuspendOpen);
+      actionsEl.appendChild(suspSlot);
+
+      const noteSlot = document.createElement("div");
+      noteSlot.className = "slot-note";
+      const noteBtn = document.createElement("button");
+      noteBtn.className = `note-btn ${hasNote ? "has-note" : ""} ${isNoteOpen ? "is-open" : ""}`;
+      noteBtn.textContent = "📝";
+      noteBtn.title = getNoteButtonTitle(node, isNoteOpen);
+      noteBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (state.openNoteIds.has(node.id)) {
+          sanitizeEmptyOpenNotes();
+          state.openNoteIds.delete(node.id);
+          render();
+        } else {
+          state.openNoteIds.add(node.id);
+          render();
+          focusNote(node.id);
+        }
+      };
+      noteSlot.appendChild(noteBtn);
+      actionsEl.appendChild(noteSlot);
+
+      const prioSlot = document.createElement("div");
+      prioSlot.className = "slot-prio";
+      if (!isRoot) {
+        const prio = document.createElement("button");
+        prio.className = "prio-badge";
+        prio.dataset.prio = node.priority || 0;
+        prio.textContent = PRIO_LABELS[node.priority || 0];
+        prio.title = "Clicca per cambiare priorità (P1 Alta, P2 Media, P3 Bassa)";
+        prio.onclick = () => {
+          const order = [0, 3, 2, 1];
+          node.priority = order[(order.indexOf(node.priority || 0) + 1) % order.length];
+          saveState();
+          render();
+        };
+        prioSlot.appendChild(prio);
+      }
+      actionsEl.appendChild(createEffortSlot(node));
+      actionsEl.appendChild(prioSlot);
+
+      if (flat) row.append(cb, contentEl, actionsEl);
+      else row.append(toggle, cb, contentEl, actionsEl);
+      return row;
+    }
+
+    function renderTreeNodes(nodes, container, depth) {
+      nodes.forEach((node) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "node-wrapper";
+
+        const row = buildNodeRow(node, depth);
+        wrapper.appendChild(row);
+
+        if (node.children?.length) {
+          const childrenBox = document.createElement("div");
+          childrenBox.className = `children-container ${node.collapsed ? "collapsed" : ""}`;
+          if (!node.collapsed) renderTreeNodes(node.children, childrenBox, depth + 1);
+          wrapper.appendChild(childrenBox);
+        }
+
+        container.appendChild(wrapper);
+      });
+    }
+
+    function renderFilteredTreeNodes(filteredItems, container, depth) {
+      filteredItems.forEach(({ node, selfMatches, children }) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "node-wrapper";
+
+        const row = buildNodeRow(node, depth, {
+          isFiltered: true,
+          selfMatches,
+          hasFilteredChildren: children.length > 0,
+        });
+        wrapper.appendChild(row);
+
+        if (children.length > 0) {
+          const childrenBox = document.createElement("div");
+          const collapsed = state.filteredCollapsed.has(node.id);
+          childrenBox.className = `children-container ${collapsed ? "collapsed" : ""}`;
+          if (!collapsed) renderFilteredTreeNodes(children, childrenBox, depth + 1);
+          wrapper.appendChild(childrenBox);
+        }
+
+        container.appendChild(wrapper);
+      });
+    }
+
+    // --- Controllo da Tastiera ---
+    function handleKeyDown(e, id) {
+      const ctx = findNodeContext(id);
+      if (!ctx) return;
+
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        const newNode = {
+          id: crypto.randomUUID(),
+          text: "",
+          note: "",
+          done: false,
+          completedAt: null,
+          suspended: false,
+          unsuspendAt: null,
+          priority: 0,
+          effort: 0,
+          collapsed: false,
+          children: [],
+        };
+        ctx.list.splice(ctx.index + 1, 0, newNode);
+        saveState();
+        render();
+        focusNode(newNode.id);
+      } else if (e.key === "Tab" && !e.shiftKey) {
+        e.preventDefault();
+        if (ctx.index > 0) {
+          const prevSibling = ctx.list[ctx.index - 1];
+          ctx.list.splice(ctx.index, 1);
+          prevSibling.collapsed = false;
+          prevSibling.children.push(ctx.node);
+          saveState();
+          render();
+          focusNode(ctx.node.id);
+        }
+      } else if (e.key === "Tab" && e.shiftKey) {
+        e.preventDefault();
+        outdentNode(id);
+      } else if (
+        e.key === "Backspace" &&
+        ctx.node.text.trim() === "" &&
+        (!ctx.node.note || ctx.node.note.trim() === "") &&
+        ctx.node.children.length === 0
+      ) {
+        e.preventDefault();
+        const allRows = [...document.querySelectorAll(".node-row")];
+        const currentPos = allRows.findIndex((r) => r.dataset.id === id);
+        const prevId = currentPos > 0 ? allRows[currentPos - 1].dataset.id : null;
+        ctx.list.splice(ctx.index, 1);
+        saveState();
+        render();
+        if (prevId) focusNode(prevId);
+      } else if (e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        if (state.openNoteIds.has(ctx.node.id)) {
+          sanitizeEmptyOpenNotes();
+          state.openNoteIds.delete(ctx.node.id);
+          render();
+          focusNode(ctx.node.id);
+        } else {
+          state.openNoteIds.add(ctx.node.id);
+          render();
+          focusNote(ctx.node.id);
+        }
+      } else if (e.altKey && ["0", "1", "2", "3"].includes(e.key)) {
+        e.preventDefault();
+        if (ctx.depth === 0) {
+          focusNode(ctx.node.id);
+          return;
+        }
+        const map = { "1": 3, "2": 2, "3": 1, "0": 0 };
+        ctx.node.priority = map[e.key];
+        saveState();
+        render();
+        focusNode(ctx.node.id);
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (state.openNoteIds.size || state.openSuspendIds.size) {
+        sanitizeEmptyOpenNotes();
+        state.openNoteIds.clear();
+        state.openSuspendIds.clear();
+        render();
+      } else if (state.themeDrawerOpen || state.backupDrawerOpen || state.mobileSettingsOpen) {
+        state.themeDrawerOpen = state.backupDrawerOpen = state.mobileSettingsOpen = false;
+        updateThemeDrawerUI();
+        updateBackupDrawerUI();
+        syncMobileSettingsUI();
+      }
+    });
+
+    // Scorciatoia globale Ctrl+F / Cmd+F per ricerca rapida
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        if (state.view === "archive") {
+          document.querySelector(".archive-search")?.focus();
+        } else {
+          const searchEl = document.getElementById("task-search");
+          searchEl.focus();
+          searchEl.select();
+        }
+      }
+    });
+
+    // --- Eventi Ricerca & Filtri ---
+    document.getElementById("task-search").oninput = (e) => {
+      state.searchQuery = e.target.value;
+      state.filteredCollapsed.clear();
+      render();
+    };
+
+    document.getElementById("btn-clear-search").onclick = () => {
+      state.searchQuery = "";
+      state.filteredCollapsed.clear();
+      render();
+      document.getElementById("task-search").focus();
+    };
+
+    document.getElementById("filter-chips").onclick = (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+
+      if (btn.dataset.filterStatus) {
+        if (state.filterStatus === btn.dataset.filterStatus) return;
+        state.filterStatus = btn.dataset.filterStatus;
+        state.filteredCollapsed.clear();
+        render();
+      } else if (btn.id === "btn-reset-filters") {
+        state.searchQuery = "";
+        state.filterStatus = "all";
+        state.filteredCollapsed.clear();
+        render();
+      }
+    };
+
+    // --- Eventi Selettore Tema & Editor Colori ---
+    document.getElementById("btn-theme").onclick = () => {
+      state.themeDrawerOpen = !state.themeDrawerOpen;
+      if (state.themeDrawerOpen) {
+        state.backupDrawerOpen = false;
+      }
+      updateThemeDrawerUI();
+      updateBackupDrawerUI();
+    };
+
+    document.getElementById("theme-mode-bar").onclick = (e) => {
+      const btn = e.target.closest("[data-theme-mode]");
+      if (!btn) return;
+      state.theme.mode = btn.dataset.themeMode;
+      applyCurrentTheme();
+      saveThemeState();
+      updateThemeDrawerUI();
+    };
+
+    document.getElementById("btn-clone-light").onclick = () => {
+      state.theme.mode = "custom";
+      state.theme.customColors = { ...PRESET_THEMES.light };
+      applyCurrentTheme();
+      saveThemeState();
+      updateThemeDrawerUI();
+    };
+
+    document.getElementById("btn-clone-dark").onclick = () => {
+      state.theme.mode = "custom";
+      state.theme.customColors = { ...PRESET_THEMES.dark };
+      applyCurrentTheme();
+      saveThemeState();
+      updateThemeDrawerUI();
+    };
+
+    document.getElementById("btn-save-preset").onclick = () => {
+      const nameInput = document.getElementById("preset-name-input");
+      const rawName = nameInput.value.trim();
+      const name = rawName || `Tema ${state.theme.savedPresets.length + 1}`;
+
+      const existingIdx = state.theme.savedPresets.findIndex(
+        (p) => p.name.toLowerCase() === name.toLowerCase()
+      );
+      const presetObj = {
+        id: existingIdx !== -1 ? state.theme.savedPresets[existingIdx].id : crypto.randomUUID(),
+        name,
+        colors: { ...state.theme.customColors },
+      };
+
+      if (existingIdx !== -1) {
+        state.theme.savedPresets[existingIdx] = presetObj;
+      } else {
+        state.theme.savedPresets.unshift(presetObj);
+      }
+
+      nameInput.value = "";
+      saveThemeState();
+      renderSavedPresets();
+      updateBackupDrawerUI();
+      showToast(`Tema "${name}" salvato`);
+    };
+
+    // --- Pulsanti Toolbar & Snapshot ---
+    document.getElementById("btn-add-root").onclick = () => {
+      if (isFilterActive()) {
+        state.searchQuery = "";
+        state.filterStatus = "all";
+        state.filteredCollapsed.clear();
+      }
+      const newNode = {
+        id: crypto.randomUUID(),
+        text: "",
+        note: "",
+        done: false,
+        completedAt: null,
+        suspended: false,
+        unsuspendAt: null,
+        priority: 0,
+        effort: 0,
+        collapsed: false,
+        children: [],
+      };
+      state.tasks.push(newNode);
+      state.sortByPriority = false;
+      state.sortByEffort = false;
+      saveState();
+      render();
+      focusNode(newNode.id);
+    };
+
+    document.getElementById("btn-sort-priority").onclick = () => {
+      state.sortByPriority = !state.sortByPriority;
+      state.sortByEffort = false;
+      render();
+    };
+
+    document.getElementById("btn-sort-effort").onclick = () => {
+      state.sortByEffort = !state.sortByEffort;
+      state.sortByPriority = false;
+      render();
+    };
+
+    document.getElementById("btn-archive-now").onclick = () => {
+      const count = archiveCompletedTasks({ manual: true });
+      if (count > 0) {
+        render();
+        showToast(`${count} ${count === 1 ? "voce archiviata" : "voci archiviate"}`);
+      }
+    };
+
+    document.getElementById("btn-view-archive").onclick = () => {
+      state.view = state.view === "archive" ? "tasks" : "archive";
+      if (state.view === "archive") state.archiveFilter = state.searchQuery;
+      render();
+    };
+
+    document.getElementById("btn-snapshots").onclick = () => {
+      state.backupDrawerOpen = !state.backupDrawerOpen;
+      if (state.backupDrawerOpen) {
+        state.themeDrawerOpen = false;
+      }
+      updateThemeDrawerUI();
+      updateBackupDrawerUI();
+    };
+
+    document.getElementById("btn-create-snapshot").onclick = () => {
+      createSnapshot("Istantanea manuale", false);
+    };
+
+    document.getElementById("btn-link-file").onclick = linkAutoBackupFile;
+    document.getElementById("btn-unlink-file").onclick = unlinkAutoBackupFile;
+
+    // Export standard (task + archivio)
+    document.getElementById("btn-export").onclick = () => {
+      const blob = new Blob(
+        [JSON.stringify({ tasks: state.tasks, archive: state.archive }, null, 2)],
+        { type: "application/json" }
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sticky-todo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Backup esportato (${countTotalNodes(state.tasks)} voci)`);
+    };
+
+    // Export completo (task + archivio + snapshot + temi)
+    document.getElementById("btn-export-full").onclick = () => {
+      const fullPayload = {
+        format: "sticky-todo-full-v1",
+        exportedAt: Date.now(),
+        tasks: state.tasks,
+        archive: state.archive,
+        snapshots: state.snapshots,
+        theme: state.theme,
+      };
+      const blob = new Blob([JSON.stringify(fullPayload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sticky-todo-completo-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(
+        `Esportazione completa: ${countTotalNodes(state.tasks)} task, ${state.archive.length} archivio, ${state.snapshots.length} snapshot, ${state.theme.savedPresets.length} temi`
+      );
+    };
+
+    document.getElementById("btn-import").onclick = () => {
+      document.getElementById("file-import").click();
+    };
+
+    document.getElementById("file-import").onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      (async () => {
+        try {
+          const parsed = JSON.parse(await file.text());
+          const rawTasks = Array.isArray(parsed)
+            ? parsed
+            : Array.isArray(parsed?.tasks)
+            ? parsed.tasks
+            : null;
+
+          if (!rawTasks) {
+            throw new Error("Formato non riconosciuto");
+          }
+
+          // Crea istantanea di sicurezza dello stato attuale prima di importare
+          createSnapshot(`Prima di importare "${file.name}"`, true);
+
+          const normalizedTasks = normalizeNodes(rawTasks, true);
+          const normalizedArchive = normalizeArchive(
+            Array.isArray(parsed?.archive) ? parsed.archive : []
+          );
+
+          state.tasks = normalizedTasks;
+          state.archive = normalizedArchive;
+          state.openNoteIds.clear();
+          state.openSuspendIds.clear();
+          processSuspendedNodes(state.tasks);
+          saveState();
+
+          const extras = [];
+
+          // Se il file contiene snapshot (esportazione completa), li integra preservando l'istantanea pre-import appena creata
+          if (Array.isArray(parsed?.snapshots) && parsed.snapshots.length > 0) {
+            const importedSnaps = normalizeSnapshotsList(parsed.snapshots);
+            const preImportSnap = state.snapshots[0];
+            state.snapshots = [preImportSnap, ...importedSnaps].slice(0, MAX_SNAPSHOTS);
+            saveSnapshots();
+            extras.push(`${importedSnaps.length} snapshot`);
+          }
+
+          // Se il file contiene impostazioni tema / preset salvati, li applica e salva
+          if (parsed?.theme && typeof parsed.theme === "object") {
+            state.theme = normalizeThemeObject(parsed.theme);
+            applyCurrentTheme();
+            saveThemeState();
+            extras.push(
+              state.theme.savedPresets.length
+                ? `tema + ${state.theme.savedPresets.length} preset`
+                : "tema"
+            );
+          }
+
+          render();
+
+          const totalImported = countTotalNodes(normalizedTasks);
+          const archivePart = normalizedArchive.length
+            ? ` + ${normalizedArchive.length} archivio`
+            : "";
+          const extrasPart = extras.length ? ` (${extras.join(", ")})` : "";
+          showToast(`Backup importato: ${totalImported} voci${archivePart}${extrasPart}`);
+        } catch (err) {
+          showToast("Errore: file JSON non valido o struttura incompatibile", true);
+        }
+      })();
+      e.target.value = "";
+    };
+
+    // Controllo archivio automatico e de-sospensioni ogni 30 minuti
+    setInterval(() => {
+      const unsuspended = processSuspendedNodes(state.tasks);
+      const archived = archiveCompletedTasks({ manual: false });
+      if (unsuspended) saveState();
+      if (unsuspended || archived > 0) render();
+    }, 30 * 60 * 1000);
+
+// Registrazione Service Worker per PWA (offline + installabilità)
+    if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((err) => {
+          console.warn("Registrazione Service Worker non riuscita:", err);
+        });
+      });
+    }
+
+function syncMobileSettingsUI() {
+      const drawer = document.getElementById("mobile-settings-drawer");
+      const mBtn = document.getElementById("btn-mobile-settings");
+      if (!drawer || !mBtn) return;
+
+      drawer.classList.toggle("open", state.mobileSettingsOpen);
+      mBtn.classList.toggle("active", state.mobileSettingsOpen);
+
+      const mTheme = document.getElementById("m-btn-theme");
+      const mSnap = document.getElementById("m-btn-snapshots");
+      const mSnapLabel = document.getElementById("m-snap-label");
+      if (mTheme) mTheme.classList.toggle("active", Boolean(state.themeDrawerOpen));
+      if (mSnap) {
+        mSnap.classList.toggle("active", Boolean(state.backupDrawerOpen));
+        mSnap.classList.toggle("auto-linked", Boolean(autoBackupFileHandle) && !state.backupDrawerOpen);
+      }
+      if (mSnapLabel) mSnapLabel.textContent = `Backup (${state.snapshots.length})`;
+
+    }
+
+    document.getElementById("btn-mobile-settings")?.addEventListener("click", () => {
+      state.mobileSettingsOpen = !state.mobileSettingsOpen;
+      if (!state.mobileSettingsOpen) {
+        state.themeDrawerOpen = false;
+        state.backupDrawerOpen = false;
+        updateThemeDrawerUI();
+        updateBackupDrawerUI();
+      }
+      syncMobileSettingsUI();
+    });
+
+    document.getElementById("m-btn-theme")?.addEventListener("click", () => {
+      state.themeDrawerOpen = !state.themeDrawerOpen;
+      if (state.themeDrawerOpen) state.backupDrawerOpen = false;
+      updateThemeDrawerUI();
+      updateBackupDrawerUI();
+      syncMobileSettingsUI();
+    });
+
+    document.getElementById("m-btn-snapshots")?.addEventListener("click", () => {
+      state.backupDrawerOpen = !state.backupDrawerOpen;
+      if (state.backupDrawerOpen) state.themeDrawerOpen = false;
+      updateThemeDrawerUI();
+      updateBackupDrawerUI();
+      syncMobileSettingsUI();
+    });
+
+    document.getElementById("m-btn-export")?.addEventListener("click", () => {
+      document.getElementById("btn-export")?.click();
+    });
+
+    document.getElementById("m-btn-import")?.addEventListener("click", () => {
+      document.getElementById("btn-import")?.click();
+    });
+
+
+    // Avvio
+    loadThemeState();
+    buildColorGrid();
+    loadSnapshots();
+    loadState();
+    processSuspendedNodes(state.tasks);
+    archiveCompletedTasks({ manual: false });
+    saveState();
+    render();
+  

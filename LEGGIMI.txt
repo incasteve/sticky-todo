@@ -1,0 +1,34 @@
+TO DO — LIQUID GLASS
+Aggiornamento della PWA esistente
+
+INSTALLAZIONE
+1. Prima di aggiornare, esporta un backup completo dall'app precedente.
+2. Estrai tutti i file dello ZIP nella cartella della webapp, sovrascrivendo
+   i file omonimi. Mantieni app.js e app.css accanto a index.html e
+   sticky-todo.html.
+3. Riapri la PWA online per consentire al service worker di aggiornarsi.
+   Se compare ancora il vecchio stile, ricarica la pagina e chiudi/riapri
+   l'app. Non cancellare i dati del sito: contengono le tue attività.
+4. Mantieni lo stesso indirizzo/origine del sito (o gli stessi percorsi
+   locali se lo usi come file HTML). Le chiavi localStorage e il formato
+   dei backup non sono cambiati.
+
+RICERCA
+- Cerca nel testo e nelle note dei task. I risultati dell'archivio
+  sono in una sezione separata e includono anche il percorso categoria.
+- I risultati archiviati sono indipendenti dai filtri sullo stato
+  dei task attivi, e puoi ripristinarli direttamente dalla ricerca.
+- Tutte / Tutte non sospese / Sospese sono i filtri rimasti.
+- Le frecce di espansione funzionano anche durante ricerca e filtri;
+  la chiusura temporanea non modifica l'espansione manuale originaria.
+- Priorità ed Effort restano disponibili come ordinamenti.
+
+NOTE TECNICHE
+- CSS e JS in file condivisi; nessuna dipendenza da font esterni.
+- Due temi predefiniti e personalizzazione preservata.
+- Checkbox, nota multilinea e caricamento file sfruttano controlli e API
+  native del browser. Service worker aggiorna la cache offline.
+- Icone originali preservate, con PNG aggiunti per manifest e iOS.
+- L'effetto CSS è ispirato a Liquid Glass (non usa i framework nativi Apple).
+- Test automatici di logica effettuati con un DOM simulato; nessun test
+  visivo o offline in browser reale completato in questo ambiente.
