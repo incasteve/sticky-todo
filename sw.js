@@ -1,4 +1,4 @@
-const CACHE = "sticky-todo-pwa-v9-material3";
+const CACHE = "sticky-todo-pwa-v10-material3-tree";
 const ASSETS = ["./", "./index.html", "./sticky-todo.html", "./app.css", "./app.js", "./manifest.webmanifest", "./todolist-favicon.ico", "./icon-192.png", "./icon-512.png", "./icon-192.webp", "./icon-512.webp"];
 
 self.addEventListener("install", event => {

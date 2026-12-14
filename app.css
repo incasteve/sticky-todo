@@ -194,8 +194,52 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
   .checkbox-field .checkbox { position: static; width: 18px; height: 18px; opacity: 1; accent-color: auto }
   .checkbox-visual { display: none }
 }
-.children-container { padding-left: 12px; margin-left: 16px; border-left: 1px solid var(--divider); }
-.children-container > .node-wrapper + .node-wrapper { border-top: 1px solid var(--divider) }
+/* Connettori ad albero: dall'asse del genitore al centro del controllo figlio.
+   Nessun separatore sotto le righe; l'ultimo ramo termina con un gomito. */
+.tree-container {
+  --tree-guide: color-mix(in srgb, var(--border) 80%, var(--accent) 20%);
+  --tree-rail: 16px;
+  --tree-indent: 13px;
+  --tree-row-pad: 4px;
+  --tree-toggle: 24px;
+  --tree-gap: 7px;
+  --tree-midline: 16.5px;
+}
+.children-container {
+  margin-inline-start: var(--tree-rail);
+  padding-inline-start: var(--tree-indent);
+}
+.children-container > .node-wrapper {
+  position: relative;
+}
+/* Tronco verticale: continuo tra fratelli, comprese le loro sottovoci. */
+.children-container > .node-wrapper::before,
+.children-container > .node-wrapper::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--tree-indent));
+  background: var(--tree-guide);
+  pointer-events: none;
+}
+.children-container > .node-wrapper::before {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.children-container > .node-wrapper:last-child::before {
+  bottom: auto;
+  height: calc(var(--tree-midline) + 1px);
+}
+/* Raccordo orizzontale: al centro del chevron, o fino alla checkbox
+   quando il chevron non è visibile nelle voci senza figli. */
+.children-container > .node-wrapper::after {
+  top: var(--tree-midline);
+  height: 1px;
+  width: calc(var(--tree-indent) + var(--tree-row-pad));
+}
+.children-container > .node-wrapper:has(> .node-row > .toggle-btn.empty)::after {
+  width: calc(var(--tree-indent) + var(--tree-row-pad) + var(--tree-toggle) + var(--tree-gap) - 2px);
+}
 .children-container.collapsed { display: none }
 .row-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; max-width: 53%; flex-wrap: wrap; justify-content: flex-end; }
 .row-actions > div { display: inline-flex; flex-shrink: 0; align-items: center }
@@ -277,7 +321,12 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
   .tree-container { padding: 3px 8px 20px }
   .node-row { gap: 4px; padding: 4px 2px; min-height: 33px }
   .tree-container > .node-wrapper { padding: 4px }
-  .children-container { padding-left: 7px; margin-left: 8px }
+  .tree-container {
+    --tree-rail: 14px;
+    --tree-indent: 6px;
+    --tree-row-pad: 2px;
+    --tree-gap: 4px;
+  }
   .row-actions { max-width: 42%; gap: 1px }
   .row-actions button { padding: 3px 4px; min-height: 28px }
   .category-tag { max-width: 90px }
@@ -294,5 +343,6 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
   .row-actions { max-width: 39% }
   .checkbox-field { width: 22px }
   .toggle-btn { width: 20px; min-width: 20px }
+  .tree-container { --tree-rail: 12px; --tree-toggle: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important } }
