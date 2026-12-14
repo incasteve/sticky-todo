@@ -66,17 +66,14 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
   flex-shrink: 0; width: min(calc(100% - 24px), 1050px);
   margin: 0 auto 8px; position: relative; z-index: 1;
 }
-.toolbar { padding: 9px 0 0; display: flex; flex-direction: column; gap: 9px }
-.appbar, .toolbar-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap }
-.app-brand { display: flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 650; letter-spacing: -.3px; flex-shrink: 0 }
-.app-brand img { border-radius: 9px }
-.toolbar-settings, .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
-.toolbar-right { margin-left: auto }
-.toolbar-actions { gap: 6px }
+/* Un'unica barra delle azioni: il logo resta solo nell'icona della PWA. */
+.toolbar { padding: 7px 0 0; display: flex; flex-direction: column }
+.toolbar-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap }
+.toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap }
+.toolbar-right { margin-inline-start: auto; flex-wrap: nowrap }
 .toolbar-actions button { min-height: 34px }
-.toolbar-settings button { min-height: 32px; color: var(--muted) }
-.toolbar-settings button.active { color: var(--on-secondary-container) }
-.toolbar-settings button.auto-linked { color: var(--p1) }
+#btn-mobile-settings { display: inline-flex; min-width: 34px; min-height: 34px; padding: 6px; color: var(--muted) }
+#btn-mobile-settings.active { color: var(--on-secondary-container) }
 #btn-add-root {
   background: var(--accent); color: var(--on-primary);
   padding-inline: 14px;
@@ -146,8 +143,7 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
 .snapshot-sub, .snapshot-empty { font-size: 11px; color: var(--muted) }
 .snapshot-empty { text-align: center; padding: 8px }
 .snapshot-actions { display: flex; flex-shrink: 0 }
-.mobile-settings-btn { display: none }
-.mobile-settings-title { color: var(--muted); font-weight: 600 }
+.mobile-settings-drawer.open { display: flex }
 .mobile-settings-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(66px,1fr)); gap: 5px }
 .mobile-settings-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1px solid var(--border); background: var(--surface); border-radius: 14px }
 .mobile-settings-item .md-icon { width: 21px; height: 21px }
@@ -303,16 +299,10 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
 }
 .toast-banner.visible { opacity: 1; transform: translate(-50%,0) }
 .toast-banner.error { color: var(--p3); background: var(--p3-bg) }
-@media (max-width: 800px) {
-  .toolbar-settings button:not(#btn-mobile-settings) { display: none }
-  #btn-mobile-settings { display: inline-flex; min-width: 36px; min-height: 36px }
-  .mobile-settings-drawer.open { display: flex }
-}
 @media (max-width: 600px) {
   .toolbar, .filter-bar, .drawer-panel, .mobile-settings-drawer { width: calc(100% - 16px); margin-bottom: 7px }
-  .toolbar { padding-top: 6px; gap: 6px }
-  .app-brand { font-size: 19px }
-  .toolbar-settings, .toolbar-left, .toolbar-right { gap: 3px }
+  .toolbar { padding-top: 6px }
+  .toolbar-left, .toolbar-right { gap: 3px }
   .toolbar-actions { gap: 4px }
   .toolbar-actions button { padding-inline: 8px; min-height: 33px; gap: 4px }
   .toolbar-actions .md-icon { width: 16px; height: 16px }
@@ -336,6 +326,10 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
   .color-grid { grid-template-columns: 1fr }
   .snapshot-item, .autobackup-row, .full-export-row { flex-wrap: wrap; }
   .snapshot-actions { flex-wrap: wrap }
+}
+@media (max-width: 470px) {
+  #btn-sort-priority .button-label, #btn-sort-effort .button-label, #btn-archive-now .button-label { display: none }
+  #btn-sort-priority, #btn-sort-effort, #btn-archive-now { min-width: 33px; padding-inline: 7px }
 }
 @media (max-width: 360px) {
   .toolbar-actions button { padding-inline: 6px; font-size: 11px }

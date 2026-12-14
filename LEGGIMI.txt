@@ -1,5 +1,5 @@
 TO DO — MATERIAL DESIGN 3
-Aggiornamento della PWA Liquid Glass (versione precedente)
+Aggiornamento Material 3: barra compatta e collegamenti gerarchici a metà riga
 
 INSTALLAZIONE
 1. Prima di aggiornare, esporta un backup completo dall'app precedente.
@@ -19,6 +19,10 @@ GRAFICA
 - La densità delle righe è volutamente compatta per l'uso sticky.
 - Checkbox Material a forma quadrata arrotondata, con controllo nativo
   sottostante per tastiera, accessibilità e stato.
+- Raccordi gerarchici orizzontali centrati su checkbox/chevron; rimosse
+  le linee sotto le righe. Il tronco termina all’ultima sottovoce.
+- Intestazione con logo e titolo rimossa; un’unica barra delle azioni.
+- Ingranaggio accanto all’archivio, menu impostazioni su tutti gli schermi.
 - Iconografia vettoriale locale e coerente, ispirata ai Material Symbols:
   note, archivio, backup, tema, esportazione/importazione, sospensione,
   ripristino, ricerca, espansione, spostamento, priorità ed effort.
@@ -44,3 +48,4 @@ VERIFICHE
 Test di logica e coerenza dei file effettuati. La resa grafica e
 l'installazione/offline non sono state testate in un browser reale
 per assenza dell'eseguibile browser nell'ambiente disponibile.
+Per questo aggiornamento sostituisci index.html, sticky-todo.html, app.css, app.js e sw.js.

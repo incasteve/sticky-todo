@@ -2295,24 +2295,12 @@
       });
     }
 
-function syncMobileSettingsUI() {
+    function syncMobileSettingsUI() {
       const drawer = document.getElementById("mobile-settings-drawer");
-      const mBtn = document.getElementById("btn-mobile-settings");
-      if (!drawer || !mBtn) return;
-
+      const button = document.getElementById("btn-mobile-settings");
       drawer.classList.toggle("open", state.mobileSettingsOpen);
-      mBtn.classList.toggle("active", state.mobileSettingsOpen);
-
-      const mTheme = document.getElementById("m-btn-theme");
-      const mSnap = document.getElementById("m-btn-snapshots");
-      
-      if (mTheme) mTheme.classList.toggle("active", Boolean(state.themeDrawerOpen));
-      if (mSnap) {
-        mSnap.classList.toggle("active", Boolean(state.backupDrawerOpen));
-        mSnap.classList.toggle("auto-linked", Boolean(autoBackupFileHandle) && !state.backupDrawerOpen);
-      }
-      if (mSnap) iconButton(mSnap, "history", `Backup (${state.snapshots.length})`);
-
+      button.classList.toggle("active", state.mobileSettingsOpen);
+      button.setAttribute("aria-expanded", String(state.mobileSettingsOpen));
     }
 
     document.getElementById("btn-mobile-settings")?.addEventListener("click", () => {
@@ -2325,31 +2313,6 @@ function syncMobileSettingsUI() {
       }
       syncMobileSettingsUI();
     });
-
-    document.getElementById("m-btn-theme")?.addEventListener("click", () => {
-      state.themeDrawerOpen = !state.themeDrawerOpen;
-      if (state.themeDrawerOpen) state.backupDrawerOpen = false;
-      updateThemeDrawerUI();
-      updateBackupDrawerUI();
-      syncMobileSettingsUI();
-    });
-
-    document.getElementById("m-btn-snapshots")?.addEventListener("click", () => {
-      state.backupDrawerOpen = !state.backupDrawerOpen;
-      if (state.backupDrawerOpen) state.themeDrawerOpen = false;
-      updateThemeDrawerUI();
-      updateBackupDrawerUI();
-      syncMobileSettingsUI();
-    });
-
-    document.getElementById("m-btn-export")?.addEventListener("click", () => {
-      document.getElementById("btn-export")?.click();
-    });
-
-    document.getElementById("m-btn-import")?.addEventListener("click", () => {
-      document.getElementById("btn-import")?.click();
-    });
-
 
     // Avvio
     initializeIcons();

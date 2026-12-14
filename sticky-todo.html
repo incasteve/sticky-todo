@@ -16,38 +16,28 @@
 </head>
 <body>
   <header class="toolbar" aria-label="Azioni principali">
-    <div class="appbar">
-      <div class="app-brand"><img src="icon-192.webp" alt="" width="29" height="29" /><span>To Do</span></div>
-      <div class="toolbar-settings">
-        <button id="btn-theme" data-icon="palette" title="Tema e colori personalizzati">Tema</button>
-        <button id="btn-snapshots" data-icon="history" title="Snapshot locali, auto-backup ed esportazione completa">Backup · 0</button>
-        <button id="btn-export" data-icon="download" title="Esporta backup JSON (task + archivio)">Esporta</button>
-        <button id="btn-import" data-icon="upload" title="Importa backup JSON (standard o completo)">Importa</button>
-        <button id="btn-mobile-settings" data-icon="settings" class="mobile-settings-btn" aria-label="Impostazioni, tema e backup" title="Impostazioni, tema e backup"></button>
-        <input type="file" id="file-import" accept=".json" hidden />
-      </div>
-    </div>
     <div class="toolbar-actions">
       <div class="toolbar-left">
         <button id="btn-add-root" data-icon="add" title="Nuova categoria / task">Voce</button>
-        <button id="btn-sort-priority" data-icon="flag" title="Ordina per priorità globale">Priorità</button>
-        <button id="btn-sort-effort" data-icon="effort" title="Ordina per effort crescente" aria-pressed="false">Effort</button>
-        <button id="btn-archive-now" data-icon="archive-down" title="Archivia subito tutte le voci completate">Archivia</button>
+        <button id="btn-sort-priority" data-icon="flag" aria-label="Ordina per priorità" title="Ordina per priorità globale">Priorità</button>
+        <button id="btn-sort-effort" data-icon="effort" aria-label="Ordina per effort" title="Ordina per effort crescente" aria-pressed="false">Effort</button>
+        <button id="btn-archive-now" data-icon="archive-down" aria-label="Archivia le voci completate" title="Archivia subito tutte le voci completate">Archivia</button>
       </div>
       <div class="toolbar-right">
         <button id="btn-view-archive" data-icon="archive" title="Apri/Chiudi Archivio">Archivio · 0</button>
+        <button id="btn-mobile-settings" data-icon="settings" class="mobile-settings-btn" aria-label="Impostazioni, tema e backup" aria-controls="mobile-settings-drawer" aria-expanded="false" title="Impostazioni, tema e backup"></button>
       </div>
     </div>
   </header>
 
-  <!-- Menu impostazioni compatto per schermi stretti -->
-  <section class="mobile-settings-drawer" id="mobile-settings-drawer">
-    <div class="mobile-settings-title">Strumenti e impostazioni</div>
+  <!-- Impostazioni: un solo menu per tutte le larghezze -->
+  <section class="mobile-settings-drawer" id="mobile-settings-drawer" aria-label="Strumenti e impostazioni">
     <div class="mobile-settings-grid">
-      <button class="mobile-settings-item" id="m-btn-theme" data-icon="palette">Tema</button>
-      <button class="mobile-settings-item" id="m-btn-snapshots" data-icon="history">Backup (0)</button>
-      <button class="mobile-settings-item" id="m-btn-export" data-icon="download">Esporta</button>
-      <button class="mobile-settings-item" id="m-btn-import" data-icon="upload">Importa</button>
+      <button class="mobile-settings-item" id="btn-theme" data-icon="palette" title="Tema e colori personalizzati">Tema</button>
+      <button class="mobile-settings-item" id="btn-snapshots" data-icon="history" title="Snapshot locali, auto-backup ed esportazione completa">Backup · 0</button>
+      <button class="mobile-settings-item" id="btn-export" data-icon="download" title="Esporta backup JSON (task + archivio)">Esporta</button>
+      <button class="mobile-settings-item" id="btn-import" data-icon="upload" title="Importa backup JSON (standard o completo)">Importa</button>
+      <input type="file" id="file-import" accept=".json" hidden />
     </div>
   </section>
 
