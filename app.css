@@ -246,7 +246,13 @@ input.search-input:focus, input.archive-search:focus { border-color: var(--accen
 .row-actions .note-btn.has-note, .row-actions .note-btn.is-open { color: var(--accent); background: var(--accent-soft) }
 .row-actions .suspend-btn.is-open { color: var(--p2); background: var(--p2-bg) }
 @media (hover: hover) {
-  .node-row:not(:hover):not(:focus-within) :is(.slot-outdent,.slot-effort:has([data-effort="0"]),.slot-note:not(:has(.has-note,.is-open)),.slot-suspend:not(:has(.suspended-pill,.is-open)),.slot-prio:has([data-prio="0"])) { opacity: 0; }
+  .node-row:not(:hover):not(:focus-within) :is(.slot-outdent,.slot-note:not(:has(.has-note,.is-open)),.slot-suspend:not(:has(.suspended-pill,.is-open)),.slot-prio:has([data-prio="0"])) { opacity: 0; }
+  /* Effort: riserva sempre l'ingombro del pulsante, anche quando è invisibile.
+     Mantienilo accessibile da tastiera; sui dispositivi touch resta visibile. */
+  .node-row:not(:hover) > .row-actions > .slot-effort:not(:has(.effort-btn:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 .suspended-pill, .prio-badge, .category-tag { display: inline-flex; align-items: center; padding: 3px 7px; font-size: 10.5px; font-weight: 600; border-radius: 8px; white-space: nowrap; cursor: pointer }
 .row-actions .suspended-pill { color: var(--p2); background: var(--p2-bg); max-width: 100%; }
