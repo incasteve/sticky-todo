@@ -7,7 +7,7 @@
   <link rel="icon" href="todolist-favicon.ico" type="image/x-icon">
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
-  <meta name="theme-color" content="#f2f3f8" />
+  <meta name="theme-color" content="#F5F1F8" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -16,20 +16,27 @@
 </head>
 <body>
   <header class="toolbar" aria-label="Azioni principali">
-    <div class="toolbar-left">
-      <button id="btn-add-root" title="Nuova categoria / task">+ Voce</button>
-      <button id="btn-sort-priority" title="Ordina per priorità globale">Priorità</button>
-      <button id="btn-sort-effort" title="Ordina per effort crescente" aria-pressed="false">Effort</button>
-      <button id="btn-archive-now" title="Archivia subito tutte le voci completate">Archivia</button>
+    <div class="appbar">
+      <div class="app-brand"><img src="icon-192.webp" alt="" width="29" height="29" /><span>To Do</span></div>
+      <div class="toolbar-settings">
+        <button id="btn-theme" data-icon="palette" title="Tema e colori personalizzati">Tema</button>
+        <button id="btn-snapshots" data-icon="history" title="Snapshot locali, auto-backup ed esportazione completa">Backup · 0</button>
+        <button id="btn-export" data-icon="download" title="Esporta backup JSON (task + archivio)">Esporta</button>
+        <button id="btn-import" data-icon="upload" title="Importa backup JSON (standard o completo)">Importa</button>
+        <button id="btn-mobile-settings" data-icon="settings" class="mobile-settings-btn" aria-label="Impostazioni, tema e backup" title="Impostazioni, tema e backup"></button>
+        <input type="file" id="file-import" accept=".json" hidden />
+      </div>
     </div>
-    <div class="toolbar-right">
-      <button id="btn-view-archive" title="Apri/Chiudi Archivio">Archivio · 0</button>
-      <button id="btn-theme" title="Tema e colori personalizzati">Tema</button>
-      <button id="btn-snapshots" title="Snapshot locali, auto-backup ed esportazione completa">Backup · 0</button>
-      <button id="btn-export" title="Esporta backup JSON (task + archivio)">Esporta</button>
-      <button id="btn-import" title="Importa backup JSON (standard o completo)">Importa</button>
-      <button id="btn-mobile-settings" class="mobile-settings-btn" title="Impostazioni, tema e backup">☰</button>
-      <input type="file" id="file-import" accept=".json" style="display:none" />
+    <div class="toolbar-actions">
+      <div class="toolbar-left">
+        <button id="btn-add-root" data-icon="add" title="Nuova categoria / task">Voce</button>
+        <button id="btn-sort-priority" data-icon="flag" title="Ordina per priorità globale">Priorità</button>
+        <button id="btn-sort-effort" data-icon="effort" title="Ordina per effort crescente" aria-pressed="false">Effort</button>
+        <button id="btn-archive-now" data-icon="archive-down" title="Archivia subito tutte le voci completate">Archivia</button>
+      </div>
+      <div class="toolbar-right">
+        <button id="btn-view-archive" data-icon="archive" title="Apri/Chiudi Archivio">Archivio · 0</button>
+      </div>
     </div>
   </header>
 
@@ -37,10 +44,10 @@
   <section class="mobile-settings-drawer" id="mobile-settings-drawer">
     <div class="mobile-settings-title">Strumenti e impostazioni</div>
     <div class="mobile-settings-grid">
-      <button class="mobile-settings-item" id="m-btn-theme"><span>🎨</span><span>Tema</span></button>
-      <button class="mobile-settings-item" id="m-btn-snapshots"><span>🕒</span><span id="m-snap-label">Backup (0)</span></button>
-      <button class="mobile-settings-item" id="m-btn-export"><span>💾</span><span>Esporta</span></button>
-      <button class="mobile-settings-item" id="m-btn-import"><span>📂</span><span>Importa</span></button>
+      <button class="mobile-settings-item" id="m-btn-theme" data-icon="palette">Tema</button>
+      <button class="mobile-settings-item" id="m-btn-snapshots" data-icon="history">Backup (0)</button>
+      <button class="mobile-settings-item" id="m-btn-export" data-icon="download">Esporta</button>
+      <button class="mobile-settings-item" id="m-btn-import" data-icon="upload">Importa</button>
     </div>
   </section>
 
@@ -51,9 +58,9 @@
         <span>Tema interfaccia</span>
       </div>
       <div class="theme-mode-bar" id="theme-mode-bar">
-        <button class="theme-mode-btn" data-theme-mode="light">☀️ Chiaro</button>
-        <button class="theme-mode-btn" data-theme-mode="dark">🌙 Scuro</button>
-        <button class="theme-mode-btn" data-theme-mode="custom">🎛️ Personalizzato</button>
+        <button class="theme-mode-btn" data-theme-mode="light" data-icon="sun">Chiaro</button>
+        <button class="theme-mode-btn" data-theme-mode="dark" data-icon="moon">Scuro</button>
+        <button class="theme-mode-btn" data-theme-mode="custom" data-icon="sliders">Personalizzato</button>
       </div>
     </div>
 
@@ -61,8 +68,8 @@
       <div class="drawer-section-header">
         <span>Personalizza colori (anteprima live)</span>
         <div style="display:flex; gap:4px;">
-          <button id="btn-clone-light" title="Parti dai colori del tema Chiaro">Base Chiaro</button>
-          <button id="btn-clone-dark" title="Parti dai colori del tema Scuro">Base Scuro</button>
+          <button id="btn-clone-light" title="Parti dai colori del tema Chiaro" data-icon="sun">Base Chiaro</button>
+          <button id="btn-clone-dark" title="Parti dai colori del tema Scuro" data-icon="moon">Base Scuro</button>
         </div>
       </div>
 
@@ -70,7 +77,7 @@
 
       <div class="custom-theme-footer">
         <input type="text" id="preset-name-input" class="preset-name-input" placeholder="Nome tema da salvare..." maxlength="28" />
-        <button id="btn-save-preset" title="Salva questo schema colori nei tuoi temi">💾 Salva tema</button>
+        <button id="btn-save-preset" title="Salva questo schema colori nei tuoi temi" data-icon="save">Salva tema</button>
       </div>
 
       <div class="saved-presets-row" id="saved-presets-row"></div>
@@ -85,7 +92,7 @@
       </div>
       <div class="full-export-row">
         <span class="full-export-info" id="full-export-info">Task, archivio, istantanee e temi</span>
-        <button id="btn-export-full" title="Scarica un unico file JSON con task, archivio, istantanee locali e temi personalizzati">📦 Esporta tutto</button>
+        <button id="btn-export-full" title="Scarica un unico file JSON con task, archivio, istantanee locali e temi personalizzati" data-icon="package">Esporta tutto</button>
       </div>
     </div>
 
@@ -96,8 +103,8 @@
       <div class="autobackup-row">
         <span class="autobackup-status" id="autobackup-status">Nessun file collegato</span>
         <div style="display:flex; gap:3px; flex-shrink:0;">
-          <button id="btn-link-file" title="Collega un file .json locale per il salvataggio automatico">Collega file</button>
-          <button id="btn-unlink-file" style="display:none" title="Scollega file automatico">Scollega</button>
+          <button id="btn-link-file" title="Collega un file .json locale per il salvataggio automatico" data-icon="link">Collega file</button>
+          <button id="btn-unlink-file" style="display:none" title="Scollega file automatico" data-icon="unlink">Scollega</button>
         </div>
       </div>
     </div>
@@ -105,7 +112,7 @@
     <div class="drawer-section">
       <div class="drawer-section-header">
         <span>Istantanee locali (ultimi 5 salvataggi)</span>
-        <button id="btn-create-snapshot" title="Crea subito una istantanea manuale">+ Istantanea</button>
+        <button id="btn-create-snapshot" title="Crea subito una istantanea manuale" data-icon="add">Istantanea</button>
       </div>
       <div class="snapshot-list" id="snapshot-list"></div>
     </div>
@@ -114,13 +121,13 @@
   <section class="filter-bar" id="filter-bar">
     <div class="search-row">
       <input type="search" id="task-search" class="search-input" placeholder="Cerca attività, note e archivio…" aria-label="Cerca attività, note e archivio" />
-      <button id="btn-clear-search" class="clear-search-btn" aria-label="Pulisci ricerca" title="Pulisci ricerca">✕</button>
+      <button id="btn-clear-search" class="clear-search-btn" aria-label="Pulisci ricerca" title="Pulisci ricerca" data-icon="close"></button>
     </div>
     <div class="filter-chips" id="filter-chips">
-      <button class="filter-chip active" data-filter-status="all">Tutte</button>
-      <button class="filter-chip" data-filter-status="active_all">Tutte non sospese</button>
-      <button class="filter-chip" data-filter-status="suspended">Sospese</button>
-      <button class="filter-chip" id="btn-reset-filters" style="display:none" title="Azzera tutti i filtri">✕ Reset</button>
+      <button class="filter-chip active" data-filter-status="all" data-icon="check">Tutte</button>
+      <button class="filter-chip" data-filter-status="active_all" data-icon="check">Tutte non sospese</button>
+      <button class="filter-chip" data-filter-status="suspended" data-icon="check">Sospese</button>
+      <button class="filter-chip" id="btn-reset-filters" style="display:none" title="Azzera tutti i filtri" data-icon="reset">Reset</button>
     </div>
   </section>
 

@@ -1,5 +1,5 @@
-TO DO — LIQUID GLASS
-Aggiornamento della PWA esistente
+TO DO — MATERIAL DESIGN 3
+Aggiornamento della PWA Liquid Glass (versione precedente)
 
 INSTALLAZIONE
 1. Prima di aggiornare, esporta un backup completo dall'app precedente.
@@ -13,22 +13,34 @@ INSTALLAZIONE
    locali se lo usi come file HTML). Le chiavi localStorage e il formato
    dei backup non sono cambiati.
 
-RICERCA
-- Cerca nel testo e nelle note dei task. I risultati dell'archivio
-  sono in una sezione separata e includono anche il percorso categoria.
-- I risultati archiviati sono indipendenti dai filtri sullo stato
-  dei task attivi, e puoi ripristinarli direttamente dalla ricerca.
-- Tutte / Tutte non sospese / Sospese sono i filtri rimasti.
-- Le frecce di espansione funzionano anche durante ricerca e filtri;
-  la chiusura temporanea non modifica l'espansione manuale originaria.
-- Priorità ed Effort restano disponibili come ordinamenti.
+GRAFICA
+- Stile Material Design 3: superfici opache e tonali, controlli
+  filled/tonal/outlined, chip, card arrotondate, palette chiara/scura.
+- La densità delle righe è volutamente compatta per l'uso sticky.
+- Checkbox Material a forma quadrata arrotondata, con controllo nativo
+  sottostante per tastiera, accessibilità e stato.
+- Iconografia vettoriale locale e coerente, ispirata ai Material Symbols:
+  note, archivio, backup, tema, esportazione/importazione, sospensione,
+  ripristino, ricerca, espansione, spostamento, priorità ed effort.
+  Non richiede font, CDN o connessioni a risorse esterne.
+- Logo, favicon e icone PWA originali preservati.
+- I temi personalizzati e i preset salvati mantengono i colori scelti;
+  per la nuova palette seleziona Chiaro o Scuro nel menu Tema.
 
-NOTE TECNICHE
-- CSS e JS in file condivisi; nessuna dipendenza da font esterni.
-- Due temi predefiniti e personalizzazione preservata.
-- Checkbox, nota multilinea e caricamento file sfruttano controlli e API
-  native del browser. Service worker aggiorna la cache offline.
-- Icone originali preservate, con PNG aggiunti per manifest e iOS.
-- L'effetto CSS è ispirato a Liquid Glass (non usa i framework nativi Apple).
-- Test automatici di logica effettuati con un DOM simulato; nessun test
-  visivo o offline in browser reale completato in questo ambiente.
+FUNZIONI MANTENUTE
+- Ricerca nelle attività, note e archivio; risultati archiviati separati.
+- Filtri Tutte, Tutte non sospese, Sospese.
+- Chiusura/espansione temporanea delle sottovoci anche durante i filtri.
+- Priorità, effort, note, sospensione, archiviazione, import/export,
+  backup, istantanee e temi personalizzati.
+- Service worker con cache aggiornata per la nuova versione.
+
+RIFERIMENTI DI DESIGN
+https://m3.material.io/
+https://m3.material.io/styles/color/roles
+https://developers.google.com/fonts/docs/material_symbols
+
+VERIFICHE
+Test di logica e coerenza dei file effettuati. La resa grafica e
+l'installazione/offline non sono state testate in un browser reale
+per assenza dell'eseguibile browser nell'ambiente disponibile.

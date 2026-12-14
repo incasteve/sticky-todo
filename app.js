@@ -7,6 +7,84 @@
     const PRIO_LABELS = { 0: "·", 1: "P3", 2: "P2", 3: "P1" };
     const EFFORT_LABELS = { 0: "Non valorizzato", 1: "Basso", 2: "Medio", 3: "Alto" };
 
+    // Iconografia locale coerente: contorni arrotondati, nessuna dipendenza da font/CDN.
+    const ICONS = {
+  "add": "<path d=\"M12 5v14M5 12h14\"/>",
+  "check": "<path d=\"m5 12 4 4L19 6\"/>",
+  "close": "<path d=\"m6 6 12 12M18 6 6 18\"/>",
+  "search": "<circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m16 16 4 4\"/>",
+  "flag": "<path d=\"M5 21V4m0 1h8l2 2h5v10h-6l-2-2H5\"/>",
+  "effort": "<rect x=\"4\" y=\"15\" width=\"3\" height=\"5\" rx=\".8\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"10.5\" y=\"9\" width=\"3\" height=\"11\" rx=\".8\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"17\" y=\"3\" width=\"3\" height=\"17\" rx=\".8\" fill=\"currentColor\" stroke=\"none\"/>",
+  "archive": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"5\" rx=\"1.5\"/><path d=\"M5 9v10h14V9M9 13h6\"/>",
+  "archive-down": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"5\" rx=\"1.5\"/><path d=\"M5 9v10h14V9m-7 1v6m-3-3 3 3 3-3\"/>",
+  "palette": "<path d=\"M20.5 12a8.6 8.6 0 1 0-8.5 8.5h1.7a2 2 0 0 0 1.4-3.4 1.4 1.4 0 0 1 1-2.4h2.1a2.5 2.5 0 0 0 2.3-2.7Z\"/><circle cx=\"7.5\" cy=\"11.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"10\" cy=\"7.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"14.5\" cy=\"7.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"17.5\" cy=\"11\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
+  "history": "<path d=\"M3.3 11.5a8.7 8.7 0 1 1 2.4 6.4M3 5v7h7m2-5v5l3 2\"/>",
+  "download": "<path d=\"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4\"/>",
+  "upload": "<path d=\"M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4\"/>",
+  "settings": "<circle cx=\"12\" cy=\"12\" r=\"3.1\"/><path d=\"m9.3 3-.7 2.2-2 .9-2.1-1L3 7.7l1.5 1.7-.2 2.3-2.1 1.3 1 3 2.4.1 1.6 1.7.1 2.4 3 1 1.2-2.1 2.3-.2 1.8 1.5 2.6-1.6-.9-2.2.9-2.1 2.3-.6.1-3.1-2.2-.8-.8-2.1 1-2.1-2.5-1.8-1.8 1.5-2.3-.3L12.4 3Z\"/>",
+  "sun": "<circle cx=\"12\" cy=\"12\" r=\"4.3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2\"/>",
+  "moon": "<path d=\"M20.5 13.2A8.8 8.8 0 1 1 10.8 3.5a7.3 7.3 0 0 0 9.7 9.7Z\"/>",
+  "sliders": "<path d=\"M4 6h4m4 0h8M4 12h9m4 0h3M4 18h3m4 0h9\"/><circle cx=\"10\" cy=\"6\" r=\"2\"/><circle cx=\"15\" cy=\"12\" r=\"2\"/><circle cx=\"9\" cy=\"18\" r=\"2\"/>",
+  "save": "<path d=\"M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6\"/>",
+  "package": "<path d=\"m4 7 8-4 8 4v11l-8 4-8-4Zm0 0 8 4 8-4m-8 4v11M8 5l8 4v4\"/>",
+  "link": "<path d=\"m10 14 4-4M7.5 16.5l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5-.1m6 0 1-1a3.5 3.5 0 1 1 5 5l-4 4a3.5 3.5 0 0 1-5 .1\" transform=\"translate(0 -.5) scale(.97)\"/>",
+  "unlink": "<path d=\"m3 3 18 18m-14-8-2 2a3.5 3.5 0 0 0 5 5l2-2m0-12 2-2a3.5 3.5 0 0 1 5 5l-2 2M4 9H1m8-5V1m6 22v-3m5-5h3\"/>",
+  "snapshot": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"m8 6 1.5-3h5L16 6\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>",
+  "restore": "<path d=\"M5 5v6h6M5 11l4-4a7 7 0 1 1-1 11\"/>",
+  "trash": "<path d=\"M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5\"/>",
+  "pause": "<rect x=\"6\" y=\"4\" width=\"4\" height=\"16\" rx=\"1\"/><rect x=\"14\" y=\"4\" width=\"4\" height=\"16\" rx=\"1\"/>",
+  "play": "<path d=\"m8 5 12 7-12 7Z\"/>",
+  "note": "<path d=\"M5 3.5h9l5 5V20H5Zm9 0v5h5M8.5 12h7m-7 4h7\"/>",
+  "calendar-off": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"15\" rx=\"2\"/><path d=\"M7 3v4m10-4v4M3 10h18m-12 3 6 5m0-5-6 5\"/>",
+  "chevron-right": "<path d=\"m9 6 6 6-6 6\"/>",
+  "chevron-down": "<path d=\"m6 9 6 6 6-6\"/>",
+  "back": "<path d=\"m10 5-7 7 7 7M3 12h18\"/>",
+  "outdent": "<path d=\"M12 5h8M12 10h8m-8 5h8m-8 5h8M9 8l-5 4 5 4\"/>",
+  "folder": "<path d=\"M3 6h7l2 2h9v12H3Z\"/>",
+  "reset": "<path d=\"M4 4v6h6M4 10l3-3a7.5 7.5 0 1 1-.7 11\"/>"
+};
+
+    function iconSvg(name) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "md-icon");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "1.85");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("focusable", "false");
+      svg.innerHTML = ICONS[name] || "";
+      return svg;
+    }
+
+    function iconButton(button, name, label = "", accessibleLabel = "") {
+      if (button.dataset.renderedIcon !== name || button.dataset.renderedLabel !== label) {
+        const icon = iconSvg(name);
+        button.replaceChildren(icon);
+        if (label) {
+          const caption = document.createElement("span");
+          caption.className = "button-label";
+          caption.textContent = label;
+          button.appendChild(caption);
+        }
+        button.dataset.renderedIcon = name;
+        button.dataset.renderedLabel = label;
+      }
+      if (accessibleLabel) button.setAttribute("aria-label", accessibleLabel);
+      button.classList.toggle("icon-only", !label);
+      return button;
+    }
+
+    function initializeIcons() {
+      document.querySelectorAll("button[data-icon]").forEach(button => {
+        iconButton(button, button.dataset.icon, button.textContent.trim(), button.getAttribute("aria-label") || "");
+      });
+      const searchRow = document.querySelector(".search-row");
+      if (searchRow) searchRow.prepend(iconSvg("search"));
+    }
+
     function normalizeEffort(value) {
       const level = Number(value);
       return [1, 2, 3].includes(level) ? level : 0;
@@ -40,52 +118,52 @@
 
     const PRESET_THEMES = {
       light: {
-        "--bg": "#f2f3f8",
-        "--surface": "#ffffff",
-        "--fg": "#242338",
-        "--root-fg": "#19172e",
-        "--muted": "#64647b",
-        "--border": "#dedee8",
-        "--hover": "#eae8f5",
-        "--accent": "#6540c8",
-        "--accent-soft": "#eae3fb",
-        "--note-bg": "#eeedf7",
-        "--note-fg": "#514c68",
-        "--tag-bg": "#e9e7f2",
-        "--tag-fg": "#59566e",
-        "--p3": "#a82c43",
-        "--p3-bg": "#fce5ea",
-        "--p2": "#94601a",
-        "--p2-bg": "#fff0d6",
-        "--p1": "#24724b",
-        "--p1-bg": "#dcf3e5",
-        "--scroll-track": "#f2f3f8",
-        "--scroll-thumb": "#c3c0d0",
-        "--scroll-thumb-hover": "#9894aa",
+        "--bg": "#F5F1F8",
+        "--surface": "#FFFBFE",
+        "--fg": "#1D1B20",
+        "--root-fg": "#1D1B20",
+        "--muted": "#49454F",
+        "--border": "#CAC4D0",
+        "--hover": "#EEE8F4",
+        "--accent": "#6750A4",
+        "--accent-soft": "#E8DEF8",
+        "--note-bg": "#F3EDF7",
+        "--note-fg": "#49454F",
+        "--tag-bg": "#E7E0EC",
+        "--tag-fg": "#4A4458",
+        "--p3": "#9C263D",
+        "--p3-bg": "#FCE0E5",
+        "--p2": "#775400",
+        "--p2-bg": "#FFDEA6",
+        "--p1": "#266B45",
+        "--p1-bg": "#D7F2DF",
+        "--scroll-track": "#F5F1F8",
+        "--scroll-thumb": "#C3BACB",
+        "--scroll-thumb-hover": "#8A8098",
       },
       dark: {
-        "--bg": "#191923",
-        "--surface": "#292937",
-        "--fg": "#f0eef9",
-        "--root-fg": "#ffffff",
-        "--muted": "#b0adbf",
-        "--border": "#454354",
-        "--hover": "#333144",
-        "--accent": "#c3aaff",
-        "--accent-soft": "#40345e",
-        "--note-bg": "#282638",
-        "--note-fg": "#c9c4da",
-        "--tag-bg": "#363447",
-        "--tag-fg": "#d0cbe1",
-        "--p3": "#ffafbb",
-        "--p3-bg": "#4a2636",
-        "--p2": "#f6ce85",
-        "--p2-bg": "#453722",
-        "--p1": "#9ae6b8",
-        "--p1-bg": "#223e36",
-        "--scroll-track": "#191923",
-        "--scroll-thumb": "#5c596f",
-        "--scroll-thumb-hover": "#8c879f",
+        "--bg": "#141218",
+        "--surface": "#211F26",
+        "--fg": "#E6E0E9",
+        "--root-fg": "#F4EEF8",
+        "--muted": "#CAC4D0",
+        "--border": "#49454F",
+        "--hover": "#302D38",
+        "--accent": "#D0BCFF",
+        "--accent-soft": "#4A4458",
+        "--note-bg": "#2B2831",
+        "--note-fg": "#CAC4D0",
+        "--tag-bg": "#393443",
+        "--tag-fg": "#E8DEF8",
+        "--p3": "#FFB3C0",
+        "--p3-bg": "#5C2031",
+        "--p2": "#F9D289",
+        "--p2-bg": "#4E390C",
+        "--p1": "#93D6AA",
+        "--p1-bg": "#244736",
+        "--scroll-track": "#141218",
+        "--scroll-thumb": "#625C70",
+        "--scroll-thumb-hover": "#938BA1",
       },
     };
 
@@ -238,7 +316,7 @@
         document.querySelectorAll(".note-btn.is-open").forEach(el => {
           el.classList.remove("is-open");
           const node = findNodeContext(el.closest(".node-row")?.dataset.id)?.node;
-          if (node) el.title = getNoteButtonTitle(node, false);
+          if (node) { el.title = getNoteButtonTitle(node, false); el.setAttribute("aria-label", node.note?.trim() ? "Mostra nota" : "Aggiungi nota"); }
         });
       }
     }, true);
@@ -263,12 +341,22 @@
       } else {
         applyThemeColors(PRESET_THEMES.light);
       }
-      const topBarColor = activeColors["--surface"] || activeColors["--bg"] || "#fafbfc";
+      const topBarColor = activeColors["--bg"] || "#F5F1F8";
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) {
         metaTheme.setAttribute("content", topBarColor);
       }
-      document.documentElement.style.colorScheme = state.theme.mode === "dark" ? "dark" : "light";
+      const luminance = hex => {
+        if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return 0.5;
+        const rgb = hex.slice(1).match(/../g).map(v => {
+          const c = parseInt(v, 16) / 255;
+          return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+        });
+        return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+      };
+      const root = document.documentElement;
+      root.style.colorScheme = luminance(activeColors["--bg"]) < .18 ? "dark" : "light";
+      root.style.setProperty("--on-primary", luminance(activeColors["--accent"]) > .179 ? "#141218" : "#FFFFFF");
     }
 
     function normalizeThemeObject(rawTheme) {
@@ -389,7 +477,7 @@
 
         const delBtn = document.createElement("button");
         delBtn.className = "preset-del";
-        delBtn.textContent = "✕";
+        iconButton(delBtn, "trash", "", "Elimina");
         delBtn.title = "Elimina tema salvato";
         delBtn.onclick = (e) => {
           e.stopPropagation();
@@ -1006,7 +1094,7 @@
 
     function updateBackupDrawerUI() {
       const snapBtn = document.getElementById("btn-snapshots");
-      snapBtn.textContent = `Backup · ${state.snapshots.length}`;
+      iconButton(snapBtn, "history", `Backup · ${state.snapshots.length}`);
       snapBtn.classList.toggle("active", state.backupDrawerOpen);
       snapBtn.classList.toggle("auto-linked", Boolean(autoBackupFileHandle) && !state.backupDrawerOpen);
 
@@ -1033,11 +1121,11 @@
           const linked = document.createElement("strong");
           linked.textContent = `● ${autoBackupFileHandle.name}`;
           statusEl.replaceChildren(linked, timeStr);
-          linkBtn.textContent = "Cambia file";
-          unlinkBtn.style.display = "inline-block";
+          iconButton(linkBtn, "link", "Cambia file");
+          unlinkBtn.style.display = "inline-flex";
         } else {
           statusEl.textContent = "Nessun file collegato (salva su disco ad ogni modifica)";
-          linkBtn.textContent = "Collega file";
+          iconButton(linkBtn, "link", "Collega file");
           unlinkBtn.style.display = "none";
         }
       }
@@ -1075,12 +1163,12 @@
         actions.className = "snapshot-actions";
 
         const restoreBtn = document.createElement("button");
-        restoreBtn.textContent = "↩ Ripristina";
+        iconButton(restoreBtn, "restore", "Ripristina");
         restoreBtn.title = "Ripristina questa istantanea";
         restoreBtn.onclick = () => restoreSnapshot(snap.id);
 
         const delBtn = document.createElement("button");
-        delBtn.textContent = "✕";
+        iconButton(delBtn, "trash", "", "Elimina");
         delBtn.title = "Elimina istantanea";
         delBtn.onclick = () => deleteSnapshot(snap.id);
 
@@ -1095,7 +1183,7 @@
       document.getElementById("btn-add-root").style.display = isArchive ? "none" : "";
       const priorityBtn = document.getElementById("btn-sort-priority");
       priorityBtn.style.display = isArchive ? "none" : "";
-      priorityBtn.textContent = "Priorità";
+      iconButton(priorityBtn, "flag", "Priorità");
       priorityBtn.classList.toggle("active", state.sortByPriority);
       priorityBtn.setAttribute("aria-pressed", String(state.sortByPriority));
       const effortBtn = document.getElementById("btn-sort-effort");
@@ -1111,9 +1199,8 @@
       archiveNowBtn.disabled = !hasAnyCompletedTask();
 
       const viewArchiveBtn = document.getElementById("btn-view-archive");
-      viewArchiveBtn.textContent = isArchive
-        ? "‹ Attività"
-        : `Archivio · ${state.archive.length}`;
+      iconButton(viewArchiveBtn, isArchive ? "back" : "archive",
+        isArchive ? "Attività" : `Archivio · ${state.archive.length}`);
       viewArchiveBtn.classList.toggle("active", isArchive);
 
       updateThemeDrawerUI();
@@ -1135,7 +1222,7 @@
       });
 
       document.getElementById("btn-reset-filters").style.display = isFilterActive()
-        ? "inline-block"
+        ? "inline-flex"
         : "none";
     }
 
@@ -1180,7 +1267,7 @@
       };
 
       const clearDateBtn = document.createElement("button");
-      clearDateBtn.textContent = "Senza data";
+      iconButton(clearDateBtn, "calendar-off", "Senza data");
       clearDateBtn.title = "Lascia sospesa senza data automatica";
       clearDateBtn.disabled = !node.unsuspendAt;
       clearDateBtn.onclick = () => {
@@ -1190,7 +1277,7 @@
       };
 
       const resumeBtn = document.createElement("button");
-      resumeBtn.textContent = "▶ Riattiva";
+      iconButton(resumeBtn, "play", "Riattiva");
       resumeBtn.title = "Riattiva subito la voce";
       resumeBtn.onclick = () => {
         node.suspended = false;
@@ -1202,7 +1289,7 @@
       };
 
       const closeBtn = document.createElement("button");
-      closeBtn.textContent = "✕";
+      iconButton(closeBtn, "close", "", "Chiudi pannello sospensione");
       closeBtn.title = "Chiudi pannello sospensione";
       closeBtn.onclick = () => {
         state.openSuspendIds.delete(node.id);
@@ -1217,9 +1304,9 @@
       if (node.suspended) {
         const pill = document.createElement("button");
         pill.className = "suspended-pill";
-        pill.textContent = node.unsuspendAt
-          ? `⏸ fino al ${formatShortDay(node.unsuspendAt)}`
-          : "⏸ sospeso";
+        iconButton(pill, "pause", node.unsuspendAt
+          ? `Fino al ${formatShortDay(node.unsuspendAt)}`
+          : "Sospeso");
         pill.title = "Clicca per modificare data o riattivare";
         pill.onclick = (e) => {
           e.stopPropagation();
@@ -1237,7 +1324,7 @@
 
       const suspBtn = document.createElement("button");
       suspBtn.className = `suspend-btn ${isSuspendOpen ? "is-open" : ""}`;
-      suspBtn.textContent = "⏸";
+      iconButton(suspBtn, "pause", "", "Metti in sospeso");
       suspBtn.title = getSuspendButtonTitle(node, isSuspendOpen);
       suspBtn.onclick = (e) => {
         e.stopPropagation();
@@ -1304,7 +1391,7 @@
           if (!state.tasks.length) {
             const empty = document.createElement("div");
             empty.className = "archive-empty";
-            empty.textContent = "Nessuna attività. Usa + Voce per iniziare.";
+            empty.textContent = "Nessuna attività. Usa Voce per iniziare.";
             container.appendChild(empty);
           }
           container.appendChild(createRootDropzone("↓ Rilascia qui per livello principale (fine)", "end"));
@@ -1341,7 +1428,7 @@
       };
 
       const clearBtn = document.createElement("button");
-      clearBtn.textContent = "Svuota";
+      iconButton(clearBtn, "trash", "Svuota");
       clearBtn.title = "Elimina definitivamente tutto l'archivio";
       clearBtn.onclick = () => {
         if (!state.archive.length) return;
@@ -1353,7 +1440,10 @@
         showToast(`Archivio svuotato (istantanea creata)`);
       };
 
-      header.append(search, clearBtn);
+      const searchRow = document.createElement("div");
+      searchRow.className = "search-row archive-search-row";
+      searchRow.append(iconSvg("search"), search);
+      header.append(searchRow, clearBtn);
       container.appendChild(header);
 
       const listContainer = document.createElement("div");
@@ -1375,7 +1465,7 @@
         empty.className = "archive-empty";
         empty.textContent = fromSearch ? "Nessuna voce archiviata corrispondente." : state.archive.length
           ? "Nessun risultato trovato."
-          : "L'archivio è vuoto.\nLe voci spuntate passano qui dopo 3 giorni oppure subito premendo «📥 Archivia».";
+          : "L'archivio è vuoto.\nLe voci spuntate passano qui dopo 3 giorni oppure subito premendo «Archivia».";
         container.appendChild(empty);
         return;
       }
@@ -1395,12 +1485,12 @@
         actions.className = "archive-actions";
 
         const restoreBtn = document.createElement("button");
-        restoreBtn.textContent = "↩";
+        iconButton(restoreBtn, "restore", "", "Ripristina nei task attivi");
         restoreBtn.title = "Ripristina nei task attivi";
         restoreBtn.onclick = () => restoreArchivedItem(item.id);
 
         const delBtn = document.createElement("button");
-        delBtn.textContent = "🗑️";
+        iconButton(delBtn, "trash", "", "Elimina definitivamente");
         delBtn.title = "Elimina definitivamente";
         delBtn.onclick = () => {
           state.archive = state.archive.filter((a) => a.id !== item.id);
@@ -1484,25 +1574,11 @@
         btn.dataset.effort = String(level);
         btn.title = `Effort: ${EFFORT_LABELS[level]} — Clicca per impostare: ${EFFORT_LABELS[next]}`;
         btn.setAttribute("aria-label", btn.title);
-        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${[1, 2, 3].map((n) => {
-          const h = 3 + n * 3;
-          return `<rect x="${1 + (n - 1) * 5}" y="${15 - h}" width="3.5" height="${h}" rx="0.8" fill="currentColor" opacity="${n <= level ? 1 : 0.30}"/>`;
-        }).join("")}</svg>`;
-      }
-
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const keyboard = e.detail === 0;
-        node.effort = (normalizeEffort(node.effort) + 1) % 4;
-        saveState();
-        if (state.sortByEffort) {
-          render();
-          if (keyboard) {
-            document.querySelector(`[data-id="${CSS.escape(node.id)}"] .effort-btn`)?.focus();
-          }
-        } else {
-          updateButton();
-        }
+        const svg = iconSvg("effort");
+        Array.from(svg.children).forEach((bar, index) => {
+          bar.setAttribute("opacity", String(index < level ? 1 : 0.28));
+        });
+        btn.replaceChildren(svg);
       };
       updateButton();
       slot.appendChild(btn);
@@ -1641,7 +1717,7 @@
       toggle.type = "button";
       toggle.className = `toggle-btn ${hasKids ? "" : "empty"}`;
       const collapsed = isFiltered ? state.filteredCollapsed.has(node.id) : node.collapsed;
-      toggle.textContent = collapsed ? "›" : "⌄";
+      iconButton(toggle, collapsed ? "chevron-right" : "chevron-down");
       toggle.disabled = !hasKids;
       toggle.setAttribute("aria-expanded", String(!collapsed));
       toggle.setAttribute("aria-label", collapsed ? "Espandi sottovoci" : "Chiudi sottovoci");
@@ -1660,7 +1736,7 @@
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.className = "checkbox";
-      cb.setAttribute("aria-label", "Segna come completata");
+      cb.setAttribute("aria-label", node.done ? "Segna come non completata" : "Segna come completata");
       cb.checked = node.done;
       cb.onchange = () => {
         node.done = cb.checked;
@@ -1710,7 +1786,7 @@
       if (depth > 0 && !isFiltered) {
         const outdentBtn = document.createElement("button");
         outdentBtn.className = "outdent-btn";
-        outdentBtn.textContent = "⇤";
+        iconButton(outdentBtn, "outdent", "", "Sposta a livello superiore");
         outdentBtn.title = "Sposta a livello superiore (Shift+Tab)";
         outdentBtn.onclick = (e) => {
           e.stopPropagation();
@@ -1729,7 +1805,7 @@
       noteSlot.className = "slot-note";
       const noteBtn = document.createElement("button");
       noteBtn.className = `note-btn ${hasNote ? "has-note" : ""} ${isNoteOpen ? "is-open" : ""}`;
-      noteBtn.textContent = "📝";
+      iconButton(noteBtn, "note", "", isNoteOpen ? "Chiudi nota" : hasNote ? "Mostra nota" : "Aggiungi nota");
       noteBtn.title = getNoteButtonTitle(node, isNoteOpen);
       noteBtn.onclick = (e) => {
         e.stopPropagation();
@@ -1752,7 +1828,8 @@
         const prio = document.createElement("button");
         prio.className = "prio-badge";
         prio.dataset.prio = node.priority || 0;
-        prio.textContent = PRIO_LABELS[node.priority || 0];
+        if (node.priority) prio.textContent = PRIO_LABELS[node.priority];
+        else iconButton(prio, "flag", "", "Imposta priorità");
         prio.title = "Clicca per cambiare priorità (P1 Alta, P2 Media, P3 Bassa)";
         prio.onclick = () => {
           const order = [0, 3, 2, 1];
@@ -1765,8 +1842,14 @@
       actionsEl.appendChild(createEffortSlot(node));
       actionsEl.appendChild(prioSlot);
 
-      if (flat) row.append(cb, contentEl, actionsEl);
-      else row.append(toggle, cb, contentEl, actionsEl);
+      const checkboxField = document.createElement("label");
+      checkboxField.className = "checkbox-field";
+      const checkboxVisual = document.createElement("span");
+      checkboxVisual.className = "checkbox-visual";
+      checkboxVisual.setAttribute("aria-hidden", "true");
+      checkboxField.append(cb, checkboxVisual);
+      if (flat) row.append(checkboxField, contentEl, actionsEl);
+      else row.append(toggle, checkboxField, contentEl, actionsEl);
       return row;
     }
 
@@ -2222,13 +2305,13 @@ function syncMobileSettingsUI() {
 
       const mTheme = document.getElementById("m-btn-theme");
       const mSnap = document.getElementById("m-btn-snapshots");
-      const mSnapLabel = document.getElementById("m-snap-label");
+      
       if (mTheme) mTheme.classList.toggle("active", Boolean(state.themeDrawerOpen));
       if (mSnap) {
         mSnap.classList.toggle("active", Boolean(state.backupDrawerOpen));
         mSnap.classList.toggle("auto-linked", Boolean(autoBackupFileHandle) && !state.backupDrawerOpen);
       }
-      if (mSnapLabel) mSnapLabel.textContent = `Backup (${state.snapshots.length})`;
+      if (mSnap) iconButton(mSnap, "history", `Backup (${state.snapshots.length})`);
 
     }
 
@@ -2269,6 +2352,7 @@ function syncMobileSettingsUI() {
 
 
     // Avvio
+    initializeIcons();
     loadThemeState();
     buildColorGrid();
     loadSnapshots();
