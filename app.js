@@ -1837,6 +1837,7 @@
         }
       };
       noteSlot.appendChild(noteBtn);
+      actionsEl.appendChild(createEffortSlot(node));
       actionsEl.appendChild(noteSlot);
 
       const prioSlot = document.createElement("div");
@@ -1856,7 +1857,6 @@
         };
         prioSlot.appendChild(prio);
       }
-      actionsEl.appendChild(createEffortSlot(node));
       actionsEl.appendChild(prioSlot);
 
       const checkboxField = document.createElement("label");
