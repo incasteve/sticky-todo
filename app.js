@@ -1816,6 +1816,7 @@
       const suspSlot = document.createElement("div");
       suspSlot.className = "slot-suspend";
       appendSuspendControls(suspSlot, node, isSuspendOpen);
+      actionsEl.appendChild(createEffortSlot(node));
       actionsEl.appendChild(suspSlot);
 
       const noteSlot = document.createElement("div");
@@ -1837,7 +1838,6 @@
         }
       };
       noteSlot.appendChild(noteBtn);
-      actionsEl.appendChild(createEffortSlot(node));
       actionsEl.appendChild(noteSlot);
 
       const prioSlot = document.createElement("div");
